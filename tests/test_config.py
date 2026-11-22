@@ -7,7 +7,8 @@ from pathlib import Path
 import pytest
 import tomllib
 
-from pointeuse.config import Config, ConfigInvalide, NomReserve, Raccourci
+from pointeuse.config import (Config, ConfigInvalide, ElementInconnu, NomInvalide, NomReserve,
+                              Raccourci)
 
 EXEMPLE = Path(__file__).resolve().parents[1] / "docs" / "exemples" / "pointeuse_config.toml"
 
@@ -397,3 +398,280 @@ def test_ajouter_client_sans_projet(chemin):
     assert config.ajouter("alpha industrie", " ", projet_obligatoire=False) == ("Alpha Industrie", "", None)
     with pytest.raises(ValueError, match="client est obligatoire"):
         config.ajouter(" ", "", projet_obligatoire=False)
+
+
+# ─── Écriture depuis la fenêtre Configuration (CDC configuration.md étape 1) ─
+
+def compter_ecritures(config, monkeypatch) -> list:
+    """Liste qui reçoit une entrée à chaque écriture réelle du fichier."""
+    ecritures = []
+    origine = config._ecrire_texte
+
+    def espion(texte):
+        ecritures.append(texte)
+        origine(texte)
+
+    monkeypatch.setattr(config, "_ecrire_texte", espion)
+    return ecritures
+
+
+def test_lot_une_seule_ecriture(chemin, monkeypatch):
+    config = Config(chemin)
+    ecritures = compter_ecritures(config, monkeypatch)
+    with config.modifications():
+        config.modifier_reglage("sauvegarde_min", 10)
+        config.modifier_reglage_suivi("periode_note", "semaine")
+        config.modifier_donnees("dossier_de_sauvegarde", " /tmp/sauvegarde ")
+        config.definir_visible("Gamma Énergie", visible=False)
+    assert len(ecritures) == 1
+    relu = Config(chemin)
+    assert relu.reglage("sauvegarde_min") == 10
+    assert relu.reglage_suivi("periode_note") == "semaine"
+    assert relu.reglage_donnees("dossier_de_sauvegarde") == "/tmp/sauvegarde"
+    assert relu.clients() == ["Alpha Industrie", "Bêta Automatismes"]
+
+
+def test_lot_sans_changement_n_ecrit_pas(chemin, monkeypatch):
+    config = Config(chemin)
+    ecritures = compter_ecritures(config, monkeypatch)
+    with config.modifications():
+        config.modifier_reglage("sauvegarde_min", 5)
+    assert ecritures == []
+
+
+def test_lot_invalide_annule_tout(chemin):
+    config = Config(chemin)
+    texte = chemin.read_text(encoding="utf-8")
+    with pytest.raises(ConfigInvalide):
+        with config.modifications():
+            config.modifier_reglage("absence_longue_h", 8)
+            config.modifier_reglage("sauvegarde_min", 0)
+    assert chemin.read_text(encoding="utf-8") == texte
+    assert config.reglage("absence_longue_h") == 4
+    assert config.reglage("sauvegarde_min") == 5
+
+
+def test_lot_exception_annule_tout(chemin):
+    config = Config(chemin)
+    texte = chemin.read_text(encoding="utf-8")
+    with pytest.raises(ElementInconnu):
+        with config.modifications():
+            config.definir_visible("Gamma Énergie", visible=False)
+            config.definir_visible("Client inconnu", visible=False)
+    assert chemin.read_text(encoding="utf-8") == texte
+    assert "Gamma Énergie" in config.clients()
+
+
+def test_lot_imbrique_refuse(chemin):
+    config = Config(chemin)
+    with pytest.raises(RuntimeError):
+        with config.modifications():
+            with config.modifications():
+                pass
+
+
+def test_lot_relit_une_modification_manuelle(chemin):
+    config = Config(chemin)
+    texte = chemin.read_text(encoding="utf-8").replace("absence_longue_h = 4", "absence_longue_h = 6")
+    modifier_a_la_main(chemin, texte)
+    with config.modifications():
+        config.modifier_reglage("sauvegarde_min", 10)
+    relu = Config(chemin)
+    assert relu.reglage("absence_longue_h") == 6
+    assert relu.reglage("sauvegarde_min") == 10
+
+
+def test_modifier_reglage_seul_valide(chemin):
+    config = Config(chemin)
+    with pytest.raises(ConfigInvalide):
+        config.modifier_reglage_suivi("periode_note", "mois")
+    assert Config(chemin).reglage_suivi("periode_note") == "jour"
+
+
+def test_modifier_donnees_inconnu(chemin):
+    with pytest.raises(KeyError):
+        Config(chemin).modifier_donnees("autre", "x")
+
+
+def test_masquer_et_reafficher_client(chemin):
+    config = Config(chemin)
+    config.definir_visible("bêta automatismes", visible=False)
+    texte = chemin.read_text(encoding="utf-8")
+    assert '[clients."Bêta Automatismes"]\n"Carte capteur v2"' in texte
+    assert 'visible = false\n\n[clients."Gamma Énergie"]' in texte
+    assert Config(chemin).clients() == ["Alpha Industrie", "Gamma Énergie"]
+    config.definir_visible("Bêta Automatismes", visible=True)
+    assert "visible" not in chemin.read_text(encoding="utf-8").split('[clients."Bêta')[1].split("[clients.")[0]
+    assert Config(chemin).clients() == ["Alpha Industrie", "Bêta Automatismes", "Gamma Énergie"]
+
+
+def test_masquer_client_garde_les_commentaires_de_la_section_suivante(chemin):
+    config = Config(chemin)
+    config.definir_visible("Gamma Énergie", visible=False)
+    texte = chemin.read_text(encoding="utf-8")
+    assert 'visible = false\n\n# Tâches proposées dans tous les projets' in texte
+
+
+def test_reafficher_projet_garde_le_commentaire(chemin):
+    config = Config(chemin)
+    config.definir_visible("Alpha Industrie", "Rétrofit presse", True)
+    texte = chemin.read_text(encoding="utf-8")
+    assert '"Rétrofit presse" = { taches = ["étude", "mise en service", "doc"] }   # projet fini' in texte
+    assert Config(chemin).projets("Alpha Industrie") == ["Armoire ligne 2", "Rétrofit presse"]
+
+
+def test_masquer_projet_ecrit_en_section(tmp_path):
+    chemin = tmp_path / "pointeuse_config.toml"
+    chemin.write_text('[clients."A"."P"]\ntaches = ["t"]\n', encoding="utf-8")
+    config = Config(chemin)
+    config.definir_visible("A", "P", False)
+    assert Config(chemin).projets("A") == []
+    config.definir_visible("A", "P", True)
+    assert Config(chemin).projets("A") == ["P"]
+    assert "visible" not in chemin.read_text(encoding="utf-8")
+
+
+def test_definir_taches_projet(chemin):
+    config = Config(chemin)
+    config.definir_taches_projet("Alpha Industrie", "Rétrofit presse", [" doc ", "étude"])
+    relu = Config(chemin)
+    assert relu.taches_projet("Alpha Industrie", "Rétrofit presse") == ["doc", "étude"]
+    assert relu.projets("Alpha Industrie") == ["Armoire ligne 2"]      # reste masqué
+    assert "# projet fini" in chemin.read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize("taches", [["a", " "], ["a", "A "]])
+def test_definir_taches_refuse_vide_ou_doublon(chemin, taches):
+    config = Config(chemin)
+    with pytest.raises(NomInvalide):
+        config.definir_taches_projet("Alpha Industrie", "Armoire ligne 2", taches)
+    with pytest.raises(NomInvalide):
+        config.definir_taches_communes(taches)
+
+
+def test_definir_taches_communes(chemin):
+    config = Config(chemin)
+    config.definir_taches_communes(["réunion", "formation"])
+    assert Config(chemin).taches_communes() == ["réunion", "formation"]
+    assert "# Tâches proposées dans tous les projets" in chemin.read_text(encoding="utf-8")
+
+
+def test_definir_taches_communes_sans_section(tmp_path):
+    chemin = tmp_path / "pointeuse_config.toml"
+    chemin.write_text("", encoding="utf-8")
+    config = Config(chemin)
+    config.definir_taches_communes(["réunion"])
+    assert Config(chemin).taches_communes() == ["réunion"]
+
+
+def test_renommer_client(chemin):
+    config = Config(chemin)
+    assert config.renommer_client("bêta automatismes", " Delta Systèmes ") == "Delta Systèmes"
+    texte = chemin.read_text(encoding="utf-8")
+    assert '[clients."Delta Systèmes"]' in texte
+    assert '[clients."Bêta' not in texte
+    relu = Config(chemin)
+    assert relu.clients() == ["Alpha Industrie", "Delta Systèmes", "Gamma Énergie"]
+    assert relu.projets("Delta Systèmes") == ["Carte capteur v2", "Firmware passerelle"]
+
+
+def test_renommer_client_avec_projet_en_section(tmp_path):
+    chemin = tmp_path / "pointeuse_config.toml"
+    chemin.write_text('[clients."A"]\n\n[clients."A"."P"]\ntaches = ["t"]\n', encoding="utf-8")
+    config = Config(chemin)
+    config.renommer_client("A", "B")
+    assert '[clients."B"."P"]' in chemin.read_text(encoding="utf-8")
+    assert Config(chemin).taches_projet("B", "P") == ["t"]
+
+
+def test_renommer_client_changement_de_casse(chemin):
+    config = Config(chemin)
+    config.renommer_client("Gamma Énergie", "GAMMA ÉNERGIE")
+    assert Config(chemin).clients()[-1] == "GAMMA ÉNERGIE"
+
+
+@pytest.mark.parametrize("nom, erreur", [
+    ("alpha industrie", NomInvalide),
+    ("  ", NomInvalide),
+    ("pause", NomReserve),
+])
+def test_renommer_client_refuse(chemin, nom, erreur):
+    config = Config(chemin)
+    with pytest.raises(erreur):
+        config.renommer_client("Gamma Énergie", nom)
+
+
+def test_renommer_projet(chemin):
+    config = Config(chemin)
+    config.renommer_projet("Alpha Industrie", "Rétrofit presse", "Rétrofit presse 2")
+    assert config.projets("Alpha Industrie", inclure_masques=True) == ["Armoire ligne 2", "Rétrofit presse 2"]
+    texte = chemin.read_text(encoding="utf-8")
+    assert '"Rétrofit presse 2" = { taches = ["étude", "mise en service", "doc"], visible = false }   # projet fini' in texte
+    with pytest.raises(NomInvalide):
+        config.renommer_projet("Alpha Industrie", "Rétrofit presse 2", "armoire ligne 2")
+    with pytest.raises(NomReserve):
+        config.renommer_projet("Alpha Industrie", "Rétrofit presse 2", "Visible")
+
+
+def test_supprimer_client_reporte_les_commentaires(chemin):
+    config = Config(chemin)
+    config.supprimer_client("Gamma Énergie")
+    texte = chemin.read_text(encoding="utf-8")
+    assert "Gamma" not in texte
+    assert "\n\n\n" not in texte
+    assert '"Firmware passerelle" = { taches = ["dev", "tests", "recette"] }\n\n# Tâches proposées' in texte
+    assert Config(chemin).clients() == ["Alpha Industrie", "Bêta Automatismes"]
+
+
+def test_supprimer_premier_client(chemin):
+    config = Config(chemin)
+    config.supprimer_client("Alpha Industrie")
+    texte = chemin.read_text(encoding="utf-8")
+    assert '[clients."Alpha' not in texte
+    assert '# bilan : un sous-dossier par autre PC (ex. "Z:/pointeuse")\n\n[clients."Bêta' in texte
+
+
+def test_supprimer_projet(chemin):
+    config = Config(chemin)
+    config.supprimer_projet("Bêta Automatismes", "carte capteur v2")
+    assert Config(chemin).projets("Bêta Automatismes") == ["Firmware passerelle"]
+    with pytest.raises(ElementInconnu):
+        config.supprimer_projet("Bêta Automatismes", "carte capteur v2")
+
+
+def test_definir_raccourcis(chemin):
+    config = Config(chemin)
+    ecrits = config.definir_raccourcis([
+        Raccourci(client="alpha industrie", projet="armoire ligne 2", tache="Câblage", nom="Câblage"),
+        Raccourci(client="Epsilon Labo", projet="", tache="", description="à compléter"),
+    ])
+    assert ecrits[0].client == "Alpha Industrie"
+    assert ecrits[0].projet == "Armoire ligne 2"
+    relu = Config(chemin)
+    assert relu.raccourcis() == ecrits
+    assert "Epsilon Labo" in relu.clients()                # client inconnu créé
+    texte = chemin.read_text(encoding="utf-8")
+    assert "# Boutons rapides de l'onglet" in texte        # commentaires gardés
+    config.definir_raccourcis([])
+    assert Config(chemin).raccourcis() == []
+    assert "[[raccourcis]]\nclient" not in chemin.read_text(encoding="utf-8")
+
+
+def test_definir_raccourcis_trop_nombreux(chemin):
+    config = Config(chemin)
+    texte = chemin.read_text(encoding="utf-8")
+    with pytest.raises(ConfigInvalide):
+        config.definir_raccourcis([Raccourci(client="Alpha Industrie")] * 9)
+    assert chemin.read_text(encoding="utf-8") == texte
+
+
+def test_renommer_puis_modifier_dans_le_meme_lot(chemin):
+    config = Config(chemin)
+    with config.modifications():
+        config.renommer_client("Gamma Énergie", "Zêta Énergie")
+        config.renommer_projet("Zêta Énergie", "Supervision serres", "Supervision serres v2")
+        config.definir_taches_projet("Zêta Énergie", "Supervision serres v2", ["déploiement"])
+        config.definir_visible("Zêta Énergie", visible=False)
+    relu = Config(chemin)
+    assert relu.clients(inclure_masques=True)[-1] == "Zêta Énergie"
+    assert relu.taches_projet("Zêta Énergie", "Supervision serres v2") == ["déploiement"]

@@ -1,5 +1,10 @@
 # Version
 
+## [Non publié]
+
+### Ajouté
+- Configuration, écriture depuis l'appli (préparation de la fenêtre « Configuration ») : lot de modifications `Config.modifications()` (une seule écriture, résultat vérifié, rien d'écrit en cas d'erreur), réglages `[suivi]` et `[donnees]`, masquer / ré-afficher, renommer, supprimer un client ou un projet, tâches d'un projet et tâches communes, boutons rapides. Commentaires et mise en forme du fichier conservés (CDC configuration.md étape 1)
+
 ## [1.1.0] - 2026-11-20
 
 ### Ajouté

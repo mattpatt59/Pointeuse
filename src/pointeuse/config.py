@@ -3,6 +3,10 @@
 - Lecture, avec création d'un fichier par défaut au premier lancement.
 - Ajout automatique des clients / projets / tâches saisis librement.
 - Relecture à chaud quand le fichier est modifié à la main.
+- Modifications faites depuis la fenêtre Configuration (CDC configuration.md) : réglages,
+  clients / projets (masquer, renommer, supprimer), tâches, boutons rapides. Plusieurs
+  modifications se regroupent dans un lot (`with config.modifications():`) : une seule
+  écriture à la fin, rien d'écrit si le résultat est invalide.
 
 L'écriture passe par tomlkit, qui conserve les commentaires et la mise en forme
 de l'utilisateur. Les noms sont comparés sans tenir compte de la casse ni des
@@ -10,12 +14,13 @@ espaces autour (« alpha » = « Alpha ») pour ne pas créer de doublons.
 """
 
 import os
+from contextlib import contextmanager, nullcontext
 from dataclasses import dataclass
 from pathlib import Path
 
 import tomlkit
 from tomlkit.exceptions import TOMLKitError
-from tomlkit.items import Comment, InlineTable, KeyType, SingleKey, Whitespace
+from tomlkit.items import Comment, InlineTable, KeyType, SingleKey, Table, Whitespace
 
 from pointeuse import settings
 
@@ -105,6 +110,14 @@ class NomReserve(ValueError):
     """Nom réservé : client PAUSE, projet « visible »."""
 
 
+class NomInvalide(ValueError):
+    """Nom vide ou déjà utilisé (renommage, liste de tâches)."""
+
+
+class ElementInconnu(ValueError):
+    """Client ou projet absent du fichier de config."""
+
+
 def _cle(nom: str) -> str:
     """Clé de comparaison d'un nom : sans espaces autour, sans casse."""
     return nom.strip().casefold()
@@ -140,6 +153,90 @@ def _retirer_fin(table) -> list:
     while corps and corps[-1][0] is None and isinstance(corps[-1][1], (Whitespace, Comment)):
         fin.insert(0, corps.pop()[1])
     return fin
+
+
+def _ajouter_en_fin(table, cle: str, valeur) -> None:
+    """Ajoute cle = valeur en fin de table, avant ses commentaires de fin (ils décrivent la section suivante)."""
+    fin = _retirer_fin(table)
+    table.append(cle, valeur)
+    for element in fin:
+        table.value.append(None, element)
+
+
+def _verifier_nom_client(nom: str) -> str:
+    """Nom de client nettoyé (espaces autour retirés) ; lève NomInvalide / NomReserve."""
+    nom = nom.strip()
+    if not nom:
+        raise NomInvalide("Le nom du client ne peut pas être vide.")
+    if _cle(nom) == _cle(settings.CLIENT_PAUSE):
+        raise NomReserve(f"« {settings.CLIENT_PAUSE} » est réservé aux pauses.")
+    return nom
+
+
+def _verifier_nom_projet(nom: str) -> str:
+    """Nom de projet nettoyé ; lève NomInvalide / NomReserve."""
+    nom = nom.strip()
+    if not nom:
+        raise NomInvalide("Le nom du projet ne peut pas être vide.")
+    if _cle(nom) == CLE_VISIBLE:
+        raise NomReserve(f"« {CLE_VISIBLE} » ne peut pas être un nom de projet.")
+    return nom
+
+
+def _nettoyer_taches(taches: list[str]) -> list[str]:
+    """Liste de tâches sans espaces autour ; lève NomInvalide si une tâche est vide ou en double."""
+    propres = []
+    for tache in taches:
+        tache = tache.strip()
+        if not tache:
+            raise NomInvalide("Une tâche a un nom vide.")
+        if any(_cle(tache) == _cle(existante) for existante in propres):
+            raise NomInvalide(f"La tâche « {tache} » est en double.")
+        propres.append(tache)
+    return propres
+
+
+def _cles_avec_remplacement(objet: dict, ancien: str, nouveau: str) -> list[str]:
+    """Clés du dict de base de l'objet, `ancien` remplacé par `nouveau` à la même place."""
+    cles = []
+    for cle in dict.keys(objet):
+        if cle == ancien:
+            cles.append(nouveau)
+        else:
+            cles.append(cle)
+    return cles
+
+
+def _reordonner_dict(objet: dict, cles: list[str], nouveau: str, valeur) -> None:
+    """Réécrit le dict de base de l'objet dans l'ordre `cles`, avec `valeur` pour `nouveau`."""
+    valeurs = dict(dict.items(objet))
+    valeurs[nouveau] = valeur
+    dict.clear(objet)
+    for cle in cles:
+        dict.__setitem__(objet, cle, valeurs[cle])
+
+
+def _renommer_cle(table, ancien: str, nouveau: str) -> None:
+    """Renomme une entrée de la table sur place : même position, même commentaire de fin de ligne.
+
+    Pour une section ([clients."A"], [clients."A"."P"]), l'en-tête affiché est recalculé,
+    ainsi que celui des sous-sections.
+    """
+    valeur = table[ancien]
+    cles_table = _cles_avec_remplacement(table, ancien, nouveau)
+    cles_conteneur = _cles_avec_remplacement(table.value, ancien, nouveau)
+    table.value._replace(ancien, SingleKey(nouveau, KeyType.Basic), valeur)
+    # La table et son conteneur gardent aussi chacun un dict de leurs clés, que _replace
+    # met mal à jour (tomlkit 0.15 : clé perdue pour une table en ligne, ordre changé
+    # pour une section) : on les recalcule en gardant la place de l'entrée.
+    _reordonner_dict(table, cles_table, nouveau, valeur)
+    _reordonner_dict(table.value, cles_conteneur, nouveau, valeur.value)
+    if isinstance(valeur, Table):
+        valeur.name = nouveau
+        valeur.invalidate_display_name()
+        for sous_valeur in valeur.values():
+            if isinstance(sous_valeur, Table):
+                sous_valeur.invalidate_display_name()
 
 
 def _ligne_projet(taches: list[str], visible: bool) -> InlineTable:
@@ -279,6 +376,7 @@ class Config:
         self._doc = None          # document tomlkit (conserve commentaires et mise en forme)
         self._donnees = {}        # copie en types Python simples, pour la lecture
         self._signature = None    # (date de modif, taille) du fichier au dernier chargement
+        self._lot = None          # texte du fichier à l'ouverture d'un lot de modifications, sinon None
         self.charger()
 
     # ─── Chargement ──────────────────────────────────────────────────────────
@@ -311,7 +409,10 @@ class Config:
 
         Retourne True si la config a été rechargée. En cas d'erreur, lève
         ConfigInvalide et garde la dernière config valide en mémoire.
+        Pendant un lot de modifications, ne relit rien (les modifications en cours seraient perdues).
         """
+        if self._lot is not None:
+            return False
         if not self.chemin.exists():
             # Fichier supprimé pendant que l'appli tourne : on le réécrit.
             self._sauvegarder()
@@ -388,28 +489,269 @@ class Config:
 
     # ─── Écriture ────────────────────────────────────────────────────────────
 
+    @contextmanager
+    def modifications(self):
+        """Lot de modifications : une seule écriture à la fin, rien d'écrit en cas d'erreur.
+
+            with config.modifications():
+                config.modifier_reglage("sauvegarde_min", 10)
+                config.definir_visible("Client A", "Projet", False)
+
+        Une modification manuelle récente est relue à l'ouverture du lot. À la fermeture, le
+        résultat est vérifié comme un fichier relu (ConfigInvalide sinon) ; en cas d'erreur,
+        la config en mémoire revient à son état d'avant le lot et le fichier n'est pas touché.
+        Le fichier n'est réécrit que si quelque chose a changé.
+        """
+        if self._lot is not None:
+            raise RuntimeError("Un lot de modifications est déjà ouvert.")
+        self.recharger_si_modifie()
+        avant = tomlkit.dumps(self._doc)
+        donnees_avant = self._donnees
+        self._lot = avant
+        try:
+            yield self
+            _verifier_structure(self._doc.unwrap())
+        except BaseException:
+            self._doc = tomlkit.parse(avant)
+            self._donnees = donnees_avant
+            raise
+        finally:
+            self._lot = None
+        if tomlkit.dumps(self._doc) != avant:
+            self._sauvegarder()
+
+    def _modification(self):
+        """Lot courant s'il y en a un, sinon un lot pour cette seule modification."""
+        if self._lot is not None:
+            return nullcontext()
+        return self.modifications()
+
     def modifier_reglage(self, nom: str, valeur: int | bool) -> None:
-        """Écrit un réglage dans [reglages] (choix fait dans l'appli, ex. « Masquer le journal »).
+        """Écrit un réglage dans [reglages] (ex. case « Masquer le journal », fenêtre Configuration).
 
         Commentaires et mise en forme conservés ; la ligne est ajoutée en fin de section
-        si elle n'existe pas. Lève ConfigInvalide si le fichier modifié à la main est illisible.
+        si elle n'existe pas. Lève ConfigInvalide si la valeur est refusée, ou si le fichier
+        modifié à la main est illisible.
         """
         if nom not in settings.REGLAGES_DEFAUT:
             raise KeyError(nom)
-        self.recharger_si_modifie()
-        if "reglages" not in self._doc:
-            self._doc.append("reglages", tomlkit.table())
-        table = self._doc["reglages"]
-        if nom in table:
-            if self._donnees.get("reglages", {}).get(nom) == valeur:
-                return
-            table[nom] = valeur
-        else:
-            fin = _retirer_fin(table)
-            table.append(nom, valeur)
-            for element in fin:
-                table.value.append(None, element)
-        self._sauvegarder()
+        self._ecrire_cle("reglages", nom, valeur)
+
+    def modifier_reglage_suivi(self, nom: str, valeur: str | bool) -> None:
+        """Écrit un réglage dans [suivi] (periode_note, rappel_au_stop)."""
+        if nom not in settings.SUIVI_DEFAUT:
+            raise KeyError(nom)
+        self._ecrire_cle("suivi", nom, valeur)
+
+    def modifier_donnees(self, nom: str, valeur: str) -> None:
+        """Écrit un réglage dans [donnees] (dossier_de_sauvegarde, dossier_externe) ; "" permis."""
+        if nom not in settings.DONNEES_DEFAUT:
+            raise KeyError(nom)
+        self._ecrire_cle("donnees", nom, valeur.strip())
+
+    def _ecrire_cle(self, section: str, nom: str, valeur) -> None:
+        """cle = valeur dans [section], créée en fin de fichier si elle manque."""
+        with self._modification():
+            if section not in self._doc:
+                self._doc.append(section, tomlkit.table())
+            table = self._doc[section]
+            if nom in table:
+                actuelle = table.unwrap()[nom]
+                # type comparé aussi : True == 1 en Python
+                if type(actuelle) is type(valeur) and actuelle == valeur:
+                    return
+                table[nom] = valeur
+            else:
+                _ajouter_en_fin(table, nom, valeur)
+            self._sauvegarder()
+
+    # ─── Clients, projets, tâches (fenêtre Configuration) ───────────────────
+
+    def _client(self, client: str):
+        """(table des clients, nom exact du client) ; lève ElementInconnu."""
+        clients = self._doc.get("clients")
+        nom = None
+        if clients is not None:
+            nom = _trouver(clients, client)
+        if nom is None:
+            raise ElementInconnu(f"Client « {client} » introuvable dans la config.")
+        return clients, nom
+
+    def _projet(self, client: str, projet: str):
+        """(table du client, nom exact du projet) ; lève ElementInconnu."""
+        clients, nom_client = self._client(client)
+        table_client = clients[nom_client]
+        nom = _trouver(table_client, projet)
+        if nom is None:
+            raise ElementInconnu(f"Projet « {projet} » introuvable chez « {nom_client} ».")
+        return table_client, nom
+
+    def definir_visible(self, client: str, projet: str | None = None, visible: bool = True) -> None:
+        """Masque (visible = false) ou ré-affiche un client, ou un projet si `projet` est donné.
+
+        Ré-afficher retire la clé (visible par défaut) plutôt que d'écrire visible = true.
+        """
+        with self._modification():
+            if projet is None:
+                clients, nom_client = self._client(client)
+                table_client = clients[nom_client]
+                if visible:
+                    if CLE_VISIBLE in table_client:
+                        del table_client[CLE_VISIBLE]
+                elif CLE_VISIBLE in table_client:
+                    table_client[CLE_VISIBLE] = False
+                else:
+                    _ajouter_en_fin(table_client, CLE_VISIBLE, False)
+            else:
+                table_client, nom_projet = self._projet(client, projet)
+                taches = [str(t) for t in table_client[nom_projet].get("taches", [])]
+                self._reecrire_projet(table_client, nom_projet, taches, visible)
+            self._sauvegarder()
+
+    def definir_taches_projet(self, client: str, projet: str, taches: list[str]) -> None:
+        """Remplace la liste des tâches du projet (ajout, retrait, renommage, ordre).
+
+        Lève NomInvalide si une tâche est vide ou en double. Les tâches déjà pointées
+        restent dans le CSV : la liste ne sert qu'à les proposer.
+        """
+        taches = _nettoyer_taches(taches)
+        with self._modification():
+            table_client, nom_projet = self._projet(client, projet)
+            visible = bool(table_client[nom_projet].get(CLE_VISIBLE, True))
+            self._reecrire_projet(table_client, nom_projet, taches, visible)
+            self._sauvegarder()
+
+    def definir_taches_communes(self, taches: list[str]) -> None:
+        """Remplace [taches_communes] liste ; lève NomInvalide si une tâche est vide ou en double."""
+        taches = _nettoyer_taches(taches)
+        with self._modification():
+            if "taches_communes" not in self._doc:
+                self._doc.append("taches_communes", tomlkit.table())
+            table = self._doc["taches_communes"]
+            if "liste" in table:
+                table["liste"] = taches   # le commentaire de fin de ligne est conservé
+            else:
+                _ajouter_en_fin(table, "liste", taches)
+            self._sauvegarder()
+
+    def renommer_client(self, ancien: str, nouveau: str) -> str:
+        """Renomme un client dans la config ; retourne le nom écrit.
+
+        Ne touche ni au CSV ni au suivi : à n'appeler que pour un client jamais pointé
+        (règle de la fenêtre Configuration, CDC configuration.md Q1). Un simple
+        changement de casse est permis ; un nom déjà pris lève NomInvalide.
+        """
+        nouveau = _verifier_nom_client(nouveau)
+        with self._modification():
+            clients, nom = self._client(ancien)
+            existant = _trouver(clients, nouveau)
+            if existant is not None and existant != nom:
+                raise NomInvalide(f"Le client « {existant} » existe déjà.")
+            if nouveau != nom:
+                _renommer_cle(clients, nom, nouveau)
+                self._sauvegarder()
+        return nouveau
+
+    def renommer_projet(self, client: str, ancien: str, nouveau: str) -> str:
+        """Renomme un projet dans la config ; retourne le nom écrit. Mêmes règles que renommer_client."""
+        nouveau = _verifier_nom_projet(nouveau)
+        with self._modification():
+            table_client, nom = self._projet(client, ancien)
+            existant = _trouver(table_client, nouveau)
+            if existant is not None and existant != nom:
+                raise NomInvalide(f"Le projet « {existant} » existe déjà chez ce client.")
+            if nouveau != nom:
+                _renommer_cle(table_client, nom, nouveau)
+                self._sauvegarder()
+        return nouveau
+
+    def supprimer_client(self, client: str) -> None:
+        """Retire un client et ses projets de la config.
+
+        Ne touche ni au CSV ni au suivi : à n'appeler que pour un client jamais pointé
+        (sinon le masquer). Les commentaires de fin de sa section, qui décrivent la section
+        suivante, passent à la section précédente.
+        """
+        with self._modification():
+            clients, nom = self._client(client)
+            commentaires = _retirer_fin(clients[nom])
+            precedente = self._section_avant_client(nom)
+            del clients[nom]
+            if precedente is not None:
+                fin_precedente = _retirer_fin(precedente)
+                if not any(isinstance(element, Comment) for element in fin_precedente):
+                    fin_precedente = []   # lignes vides seules : celles du client retiré suffisent
+                for element in fin_precedente + commentaires:
+                    precedente.value.append(None, element)
+            self._sauvegarder()
+
+    def supprimer_projet(self, client: str, projet: str) -> None:
+        """Retire un projet de la config (même règle : jamais pointé, sinon le masquer)."""
+        with self._modification():
+            table_client, nom = self._projet(client, projet)
+            del table_client[nom]
+            self._sauvegarder()
+
+    def _section_avant_client(self, nom_client: str):
+        """Section qui précède [clients."nom"] dans le fichier : le client d'avant, sinon la
+        section d'avant [clients] ; None s'il n'y en a pas."""
+        precedente = None
+        for nom, valeur in self._doc["clients"].items():
+            if nom == nom_client:
+                break
+            if isinstance(valeur, Table):
+                precedente = valeur
+        if precedente is not None:
+            return precedente
+        for cle, valeur in self._doc.body:
+            if cle is not None and str(cle.key) == "clients":
+                break
+            if isinstance(valeur, Table):
+                precedente = valeur
+        return precedente
+
+    # ─── Boutons rapides (fenêtre Configuration) ────────────────────────────
+
+    def definir_raccourcis(self, raccourcis: list[Raccourci]) -> list[Raccourci]:
+        """Remplace tous les boutons rapides [[raccourcis]], dans l'ordre donné.
+
+        Un client, un projet ou une tâche inconnu est ajouté comme une saisie (Config.ajouter) ;
+        les noms sont écrits avec la casse du fichier. Les règles (client obligatoire, pas de
+        tâche sans projet, 8 au plus) sont vérifiées à la fin du lot : ConfigInvalide.
+        Retourne les boutons tels qu'écrits.
+        """
+        with self._modification():
+            ecrits = []
+            for raccourci in raccourcis:
+                client = raccourci.client.strip()
+                projet = raccourci.projet.strip()
+                tache = raccourci.tache.strip()
+                if client:
+                    client, projet, tache_ecrite = self.ajouter(client, projet, tache or None,
+                                                                projet_obligatoire=False)
+                    if projet:
+                        tache = tache_ecrite or ""
+                ecrits.append(Raccourci(client=client, projet=projet, tache=tache,
+                                        description=raccourci.description.strip(),
+                                        nom=raccourci.nom.strip()))
+
+            tableau = tomlkit.aot()
+            for raccourci in ecrits:
+                table = tomlkit.table()
+                for cle in CLES_RACCOURCI:
+                    valeur = getattr(raccourci, cle)
+                    if valeur or cle == "client":
+                        table.append(cle, valeur)
+                tableau.append(table)
+            if "raccourcis" in self._doc:
+                if ecrits:
+                    self._doc["raccourcis"] = tableau
+                else:
+                    del self._doc["raccourcis"]
+            elif ecrits:
+                self._doc.append("raccourcis", tableau)
+            self._sauvegarder()
+        return ecrits
 
     def ajouter(self, client: str, projet: str, tache: str | None = None,
                 projet_obligatoire: bool = True) -> tuple[str, str, str | None]:
@@ -507,6 +849,11 @@ class Config:
         if not isinstance(ancienne, InlineTable):
             # Projet écrit à la main en section [clients."A"."P"] : modification sur place.
             ancienne["taches"] = taches
+            if visible:
+                if CLE_VISIBLE in ancienne:
+                    del ancienne[CLE_VISIBLE]
+            else:
+                ancienne[CLE_VISIBLE] = False
             return
         nouvelle = _ligne_projet(taches, visible)
         nouvelle.trivia.comment_ws = ancienne.trivia.comment_ws
@@ -524,6 +871,10 @@ class Config:
         return (etat.st_mtime_ns, etat.st_size)
 
     def _sauvegarder(self) -> None:
+        """Écrit le fichier ; pendant un lot, met seulement à jour la lecture (écriture à la fin du lot)."""
+        if self._lot is not None:
+            self._donnees = self._doc.unwrap()
+            return
         self._ecrire_texte(tomlkit.dumps(self._doc))
         self._donnees = self._doc.unwrap()
         self._signature = self._lire_signature()

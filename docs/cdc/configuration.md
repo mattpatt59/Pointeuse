@@ -2,7 +2,7 @@
 
 **Date demande :** 2026-11-22
 **Date création :** 2026-11-22
-**Statut :** PLAN
+**Statut :** PARTIELLEMENT IMPLÉMENTÉ
 
 ---
 
@@ -423,7 +423,7 @@ plus une **bannière « Conditions d'utilisation »** (décidé, Q7).
 
 ## Planning
 
-- [ ] Step 1 — `Config` : méthodes d'écriture manquantes (`modifier_reglage_suivi`,
+- [x] Step 1 — `Config` : méthodes d'écriture manquantes (`modifier_reglage_suivi`,
   `modifier_donnees`, `definir_visible`, `supprimer`, `definir_taches_communes`,
   `definir_raccourcis`) + tests, commentaires du TOML conservés
 - [ ] Step 2 — Fenêtre vide : menu de pages, boutons OK / Appliquer / Annuler, détection
