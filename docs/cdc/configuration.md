@@ -393,8 +393,8 @@ plus une **bannière « Conditions d'utilisation »** (décidé, Q7).
 > La Pointeuse est fournie « telle quelle », sans garantie (licence MIT). Elle n'a pas
 > été conçue comme un outil de contrôle du temps de travail.
 
-  Avant publication, vérifier les articles cités et ajouter les liens officiels
-  (Légifrance, CNIL). Une relecture juridique reste conseillée. Rappel : la licence MIT
+  Articles L1222-4 et L2312-38 vérifiés sur Légifrance et liens officiels (Légifrance,
+  CNIL) ajoutés le 2026-11-22. Une relecture juridique reste conseillée. Rappel : la licence MIT
   autorise tout usage, donc la page prévient mais ne peut pas interdire.
 
 ---
@@ -426,18 +426,18 @@ plus une **bannière « Conditions d'utilisation »** (décidé, Q7).
 - [x] Step 1 — `Config` : méthodes d'écriture manquantes (`modifier_reglage_suivi`,
   `modifier_donnees`, `definir_visible`, `supprimer`, `definir_taches_communes`,
   `definir_raccourcis`) + tests, commentaires du TOML conservés
-- [ ] Step 2 — Fenêtre vide : menu de pages, boutons OK / Appliquer / Annuler, détection
+- [x] Step 2 — Fenêtre vide : menu de pages, boutons OK / Appliquer / Annuler, détection
   de modification, entrée « Configuration… » du menu de l'icône
-- [ ] Step 3 — Pages simples : Général, Pause automatique, Suivi, Fichiers
-- [ ] Step 4 — Page Sauvegarde et plusieurs PC (sélecteurs de dossier, état de la copie)
-- [ ] Step 5 — Pages Tâches communes et Boutons rapides (avec aperçu)
-- [ ] Step 6 — Page Clients et projets (arbre, masquer, ajouter, supprimer ou renommer si
+- [x] Step 3 — Pages simples : Général, Pause automatique, Suivi, Fichiers
+- [x] Step 4 — Page Sauvegarde et plusieurs PC (sélecteurs de dossier, état de la copie)
+- [x] Step 5 — Pages Tâches communes et Boutons rapides (avec aperçu)
+- [x] Step 6 — Page Clients et projets (arbre, masquer, ajouter, supprimer ou renommer si
   jamais pointé, « Créer un bouton rapide »)
-- [ ] Step 7 — Page À propos (contenu de l'onglet actuel + bannière « Conditions
+- [x] Step 7 — Page À propos (contenu de l'onglet actuel + bannière « Conditions
   d'utilisation » avec lien vers `UTILISATION_EN_ENTREPRISE.md`), même lien dans le pied
   de page du bilan, retrait de l'onglet du panneau, bouton ⚙ dans l'en-tête du panneau
-- [ ] Step 8 — Conflit avec une modification à la main, config illisible
-- [ ] Step 9 — Menu de l'icône réorganisé, README / `docs/user/` mis à jour (règle
+- [x] Step 8 — Conflit avec une modification à la main, config illisible
+- [x] Step 9 — Menu de l'icône réorganisé, README / `docs/user/` mis à jour (règle
   `doc-rename` : l'onglet « À propos » et « Ouvrir la config » disparaissent), variante
   de menu A notée dans `CLAUDE.md`, `UTILISATION_EN_ENTREPRISE.md` (+ lien dans le `README.md`, copie dans le zip par
   `outils/construire.py`)

@@ -20,6 +20,12 @@ def test_marqueur_present_une_fois_dans_le_lecteur():
     assert page.count(settings.MARQUEUR_DONNEES_BILAN) == 1
 
 
+def test_pied_de_page_renvoie_aux_conditions():
+    """Même lien que la bannière « À propos » (CDC configuration.md) : la page HTML est statique."""
+    page = (DOSSIER_LECTEUR / "index.html").read_text(encoding="utf-8")
+    assert f'href="{settings.URL_CONDITIONS}"' in page
+
+
 def test_version_identique_cote_js():
     js = (DOSSIER_LECTEUR / "pointeuse.js").read_text(encoding="utf-8")
     assert f"const DONNEES_LOCALES_VERSION = {settings.VERSION_DONNEES_BILAN};" in js

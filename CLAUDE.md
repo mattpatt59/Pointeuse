@@ -23,6 +23,7 @@ notification (Windows + Linux), avec export CSV.
 - **Stockage** : CSV, pas de base de données → pas de dossier `migrations/`.
   Un changement de format du CSV = ADR + note dans `VERSION.md`.
 - **Charte** : T-Elec (app Python → police Arial/système, palette verte §C).
+  Menus et en-têtes : variante A (dégradé vert, charte §F), comme la fenêtre Configuration.
 - **Constantes** (chemins, durées, colonnes CSV) : `src/pointeuse/settings.py`.
 - **Données** : `data/` n'est jamais commité (pointages réels).
 - **Version** : projet simple → `VERSION.md`, section `[Non publié]`.

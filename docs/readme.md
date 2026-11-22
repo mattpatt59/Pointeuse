@@ -72,7 +72,7 @@ python3 -m venv .venv
 - [x] Suivi des projets : statut, priorité, notes par jour ou semaine (`suivi.py`, `fenetre_suivi.py`, `lecteur/suivi.js`, CDC `suivi_projets.md`, ADR 004)
 - [x] Plusieurs PC : données dans `data/`, sauvegarde automatique, bilan sur les sauvegardes des autres PC (`copie_externe.py`, CDC `multi_postes.md`, ADR 005)
 - [x] Version 1.1.0 (2026-11-20) : CDC `suivi_projets.md` et `multi_postes.md` passés IMPLÉMENTÉ ; doc utilisateur `suivi_projets.md` et `multi_postes.md`
-- [ ] Fenêtre « Configuration » : tous les réglages par page, À propos déplacé, conditions d'utilisation en entreprise (CDC `configuration.md`, statut PARTIELLEMENT IMPLÉMENTÉ)
+- [ ] Fenêtre « Configuration » : tous les réglages par page, À propos déplacé, conditions d'utilisation en entreprise — étapes 1 à 9 codées, à valider sur poste réel (CDC `configuration.md`, statut PARTIELLEMENT IMPLÉMENTÉ ; doc `docs/user/configuration.md`, page `UTILISATION_EN_ENTREPRISE.md`)
 
 ## Déploiement
 

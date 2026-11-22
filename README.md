@@ -108,3 +108,6 @@ Fichier commenté complet : [docs/exemples/pointeuse_config.toml](docs/exemples/
 d'études électronique à Lille. L'exécutable distribué inclut PySide6 (Qt), sous
 licence LGPL v3 : voir `LICENCES_TIERS.md` dans l'archive
 ([licences/](licences/) dans le dépôt).
+
+Usage personnel libre. En entreprise, à lire avant de l'utiliser ou de la déployer :
+[Utilisation en entreprise](UTILISATION_EN_ENTREPRISE.md).

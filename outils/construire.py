@@ -27,6 +27,7 @@ NOM = settings.NOM_APPLICATION
 FICHIERS_LIVRES = [   # copiés à côté de l'exécutable
     (RACINE / "LICENSE", "LICENSE.txt"),
     (RACINE / "licences" / "LICENCES_TIERS.md", "LICENCES_TIERS.md"),
+    (RACINE / settings.NOM_FICHIER_CONDITIONS, settings.NOM_FICHIER_CONDITIONS),   # copie hors connexion
     (RACINE / "licences" / "LGPL-3.0.txt", "licences/LGPL-3.0.txt"),
     (RACINE / "licences" / "GPL-3.0.txt", "licences/GPL-3.0.txt"),
     (RACINE / "docs" / "exemples" / "pointeuse_config.toml", "pointeuse_config.exemple.toml"),
