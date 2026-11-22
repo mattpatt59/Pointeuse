@@ -23,7 +23,7 @@ from enum import Enum
 from pathlib import Path
 
 from pointeuse import settings
-from pointeuse.chemins import dossier_externe, dossier_sauvegarde
+from pointeuse.chemins import dossier_externe, dossier_sauvegarde, est_dans
 
 
 class Etat(Enum):
@@ -49,13 +49,6 @@ def _taille(chemin: Path) -> int:
         return chemin.stat().st_size
     except FileNotFoundError:
         return -1
-
-
-def _dans(chemin: Path, dossier: Path) -> bool:
-    """Vrai si chemin est dossier ou l'un de ses sous-dossiers."""
-    chemin = chemin.resolve()
-    dossier = dossier.resolve()
-    return chemin == dossier or dossier in chemin.parents
 
 
 def copier_donnees(donnees: Path, destination: Path, creer_parent: bool) -> Resultat:
@@ -142,7 +135,7 @@ class CopieExterne:
         destination = self.dossier_sauvegarde()
         if destination is None:
             resultat = Resultat(Etat.DESACTIVEE)
-        elif _dans(destination, self.donnees):
+        elif est_dans(destination, self.donnees):
             resultat = Resultat(Etat.DOSSIER_INVALIDE)
         else:
             # Chemin relatif : dans le dossier du logiciel, créé si besoin. Absolu : le parent doit exister.

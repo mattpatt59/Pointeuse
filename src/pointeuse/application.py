@@ -10,20 +10,22 @@ from PySide6.QtCore import QLockFile, QTimer, QUrl
 from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
-from pointeuse import demarrage_auto, evenements, settings
+from pointeuse import evenements, settings
 from pointeuse.bilan import CsvAbsent, preparer_bilan
 from pointeuse.absence import DetecteurAbsence, creer_sources
 from pointeuse.affichage import texte_info_bulle
-from pointeuse.chemins import (DossierNonInscriptible, est_executable, chemin_config, dossier_donnees,
-                               dossier_logiciel, verifier_inscriptible)
+from pointeuse.chemins import (DossierNonInscriptible, chemin_config, dossier_donnees, dossier_logiciel,
+                               verifier_inscriptible)
 from pointeuse.config import Config, ConfigInvalide
 from pointeuse.copie_externe import CopieExterne
 from pointeuse.dialogue_absence import DialogueAbsence
 from pointeuse.evenements import JournalEvenements
+from pointeuse.fenetre_config import FenetreConfig
 from pointeuse.fenetre_suivi import FenetreSuivi
 from pointeuse.icone import icone_etat
 from pointeuse.journal import Journal, a_la_minute
 from pointeuse.moteur import Moteur
+from pointeuse.pages_config.base import Contexte
 from pointeuse.panneau import Panneau
 from pointeuse.style import feuille_de_style
 from pointeuse.suivi import JournalSuivi
@@ -31,7 +33,8 @@ from pointeuse.suivi import JournalSuivi
 
 class Application:
 
-    def __init__(self, qapp: QApplication, moteur: Moteur, copie: CopieExterne | None = None):
+    def __init__(self, qapp: QApplication, moteur: Moteur, copie: CopieExterne | None = None,
+                 logiciel: Path | None = None):
         self.qapp = qapp
         self.moteur = moteur
         # Sauvegarde de data/ dans [donnees] dossier_de_sauvegarde (CDC multi_postes.md) ; None : aucune (tests).
@@ -49,14 +52,23 @@ class Application:
         self.suivi.note_enregistree.connect(self.panneau.pointer.formulaire.recharger)
         self.panneau.pointer.formulaire.recharger()
 
+        # Fenêtre « Configuration » (CDC configuration.md) : menu de l'icône et bouton ⚙ du panneau.
+        if logiciel is None:
+            logiciel = moteur.config.chemin.parent.parent   # data/ est dans le dossier du logiciel (ADR 005)
+        self.config = FenetreConfig(Contexte(moteur, self.suivi.journal_suivi, copie, logiciel))
+        self.config.enregistree.connect(self.config_enregistree)
+        self.config.sauvegarde_demandee.connect(self.sauvegarder_maintenant)
+        self.config.suivi_demande.connect(self.suivi.ouvrir)
+        self.panneau.config_demandee.connect(self.config.ouvrir)
+
         self.icone = QSystemTrayIcon()
         self.icone.activated.connect(self._icone_activee)
         menu = QMenu()
         for libelle, action in (("Ouvrir", self.afficher_panneau),
-                                ("Ouvrir le CSV", lambda: self._ouvrir_fichier(moteur.journal.chemin)),
-                                ("Ouvrir la config", lambda: self._ouvrir_fichier(moteur.config.chemin)),
                                 ("Suivi des projets…", lambda: self.suivi.ouvrir()),
                                 ("Bilan", self._ouvrir_bilan),
+                                (None, None),
+                                ("Configuration…", self.config.ouvrir),
                                 (None, None),
                                 ("Quitter", self.quitter)):
             if libelle is None:
@@ -65,13 +77,6 @@ class Application:
                 element = QAction(libelle, menu)
                 element.triggered.connect(action)
                 menu.addAction(element)
-        if est_executable():
-            # Lancement à l'ouverture de session (étape 7) : sans objet en développement.
-            self.action_demarrage = QAction("Lancer à l'ouverture de session", menu, checkable=True)
-            self.action_demarrage.setChecked(demarrage_auto.est_active())
-            self.action_demarrage.toggled.connect(self._changer_demarrage_auto)
-            separateur = [a for a in menu.actions() if a.isSeparator()][0]
-            menu.insertAction(separateur, self.action_demarrage)
         self.menu = menu   # garder une référence : sinon le menu est détruit
         self.icone.setContextMenu(menu)
 
@@ -272,13 +277,6 @@ class Application:
 
     # ─── Menu ────────────────────────────────────────────────────────────────
 
-    def _ouvrir_fichier(self, chemin) -> None:
-        if not chemin.exists():
-            QMessageBox.information(None, settings.NOM_APPLICATION,
-                                    f"{chemin.name} n'existe pas encore (il est créé à la première tâche terminée).")
-            return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(str(chemin)))
-
     def _ouvrir_bilan(self) -> None:
         """Ouvre le bilan du CSV dans le navigateur (page locale, rien n'est envoyé — ADR 003).
 
@@ -301,17 +299,20 @@ class Application:
             return
         QDesktopServices.openUrl(QUrl.fromLocalFile(str(page)))
 
-    def _changer_demarrage_auto(self, actif: bool) -> None:
-        try:
-            if actif:
-                demarrage_auto.activer(Path(sys.executable))
-            else:
-                demarrage_auto.desactiver()
-        except OSError as erreur:
-            QMessageBox.warning(None, settings.NOM_APPLICATION, f"Réglage du démarrage impossible : {erreur}")
-            self.action_demarrage.blockSignals(True)
-            self.action_demarrage.setChecked(demarrage_auto.est_active())
-            self.action_demarrage.blockSignals(False)
+    # ─── Configuration ───────────────────────────────────────────────────────
+
+    def config_enregistree(self) -> None:
+        """Config écrite par la fenêtre Configuration : effet immédiat, sans redémarrer."""
+        self.panneau.pointer.formulaire.recharger()
+        self.panneau.journee.formulaire.recharger()
+        self.suivi.recharger()
+        self.mettre_a_jour()   # boutons rapides, case du journal, sauvegarde si data/ a changé
+
+    def sauvegarder_maintenant(self) -> None:
+        if self.copie is None:
+            return
+        self.essayer_copie()
+        self.config.sauvegarde.afficher_etat()
 
     def quitter(self) -> None:
         self.moteur.arreter()
@@ -357,7 +358,7 @@ def main() -> int:
                                            lambda: config.reglage("retention_journal_jours"))
     moteur = Moteur(config, Journal(dossier / settings.NOM_FICHIER_CSV), dossier / settings.NOM_FICHIER_EN_COURS,
                     evenements=journal_evenements)
-    application = Application(qapp, moteur, CopieExterne(dossier, logiciel, config.reglage_donnees))
+    application = Application(qapp, moteur, CopieExterne(dossier, logiciel, config.reglage_donnees), logiciel)
     application.demarrer()
     code = qapp.exec()
     verrou.unlock()

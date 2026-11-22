@@ -27,14 +27,18 @@ def feuille_de_style() -> str:
     chevron_survol = _image_chevron(s.COULEUR_VERT_FONCE)
     return f"""
     QWidget {{ font-family: "{s.POLICE}"; font-size: {s.TAILLE_POLICE_PT}pt; color: {s.COULEUR_NOIR}; }}
-    QWidget#panneau, QWidget#fenetre_suivi, QDialog {{ background: {s.COULEUR_BLANC}; }}
+    QWidget#panneau, QWidget#fenetre_suivi, QWidget#fenetre_config, QDialog {{ background: {s.COULEUR_BLANC}; }}
 
-    QLabel#entete {{
-        color: {s.COULEUR_BLANC}; font-weight: bold; font-size: {s.TAILLE_POLICE_PT + 2}pt;
-        padding: 10px 14px;
+    QFrame#entete {{
         background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
             stop:0 {s.COULEUR_VERT_PROFOND}, stop:0.55 {s.COULEUR_VERT_FONCE}, stop:1 {s.COULEUR_VERT});
     }}
+    QLabel#titre_entete {{ color: {s.COULEUR_BLANC}; font-weight: bold; font-size: {s.TAILLE_POLICE_PT + 2}pt;
+                           background: transparent; padding: 4px 0; }}
+    /* Bouton ⚙ de l'en-tête : blanc sur le dégradé */
+    QPushButton#bouton_entete {{ background: transparent; color: {s.COULEUR_BLANC}; padding: 2px 8px;
+                                 font-size: {s.TAILLE_POLICE_PT + 5}pt; font-weight: normal; }}
+    QPushButton#bouton_entete:hover {{ background: rgba(255, 255, 255, 0.15); }}
 
     QTabWidget::pane {{ border: none; border-top: 1px solid {s.COULEUR_BORDURE}; }}
     QTabBar::tab {{ padding: 8px 16px; color: {s.COULEUR_GRIS}; font-weight: bold;
@@ -112,6 +116,26 @@ def feuille_de_style() -> str:
     QLabel#titre_suivi {{ color: {s.COULEUR_VERT_PROFOND}; font-weight: bold; font-size: {s.TAILLE_POLICE_PT + 3}pt; }}
     QLabel#titre_section {{ color: {s.COULEUR_VERT_PROFOND}; font-weight: bold; padding-top: 6px;
                             border-top: 1px solid {s.COULEUR_BORDURE}; }}
+    /* Fenêtre « Configuration » : menu de gauche, charte §F variante A (dégradé vert) */
+    QListWidget#menu_config {{
+        border: none; outline: none; padding-top: 12px; color: {s.COULEUR_BLANC};
+        background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+            stop:0 {s.COULEUR_VERT_PROFOND}, stop:0.55 {s.COULEUR_VERT_FONCE}, stop:1 {s.COULEUR_VERT});
+    }}
+    QListWidget#menu_config::item {{ padding: 9px 12px; border-left: 3px solid transparent; color: {s.COULEUR_BLANC}; }}
+    QListWidget#menu_config::item:hover {{ background: rgba(255, 255, 255, 0.10); }}
+    QListWidget#menu_config::item:selected {{ background: rgba(255, 255, 255, 0.15); color: {s.COULEUR_BLANC};
+                                              border-left: 3px solid {s.COULEUR_BLANC}; font-weight: bold; }}
+    QLabel#titre_page {{ color: {s.COULEUR_VERT_PROFOND}; font-weight: bold; font-size: {s.TAILLE_POLICE_PT + 4}pt;
+                         padding-bottom: 6px; border-bottom: 1px solid {s.COULEUR_BORDURE}; }}
+    QListWidget {{ border: 1px solid {s.COULEUR_BORDURE_TABLE}; border-radius: 6px; }}
+    QPushButton#petit {{ padding: 4px 10px; min-width: 18px; }}
+    /* Encadré d'information (charte §E .al-info) : fichier modifiable à la main, conditions d'utilisation */
+    QLabel#info {{ background: {s.COULEUR_BLEU_CLAIR}; border-left: 4px solid {s.COULEUR_BLEU};
+                   padding: 8px 12px; border-radius: 4px; }}
+    /* Valeur refusée à l'enregistrement */
+    QLineEdit[erreur="true"], QComboBox[erreur="true"], QListWidget[erreur="true"] {{
+        border: 2px solid {s.COULEUR_ROUGE}; background: {s.COULEUR_ROUGE_CLAIR}; }}
     QLabel#note_precedente {{ background: {s.COULEUR_VERT_CLAIR}; border-left: 4px solid {s.COULEUR_VERT_FONCE};
                               padding: 8px 12px; border-radius: 4px; }}
     """

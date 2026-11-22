@@ -1,13 +1,15 @@
-"""Onglet « À propos » : version, code source (dépôt GitHub), licences, société."""
+"""Page « À propos » de la Configuration (ancien onglet du panneau) : version, code source,
+licences, bannière « Conditions d'utilisation », société."""
 
 from html import escape
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
-from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QLabel, QVBoxLayout
 
 from pointeuse import __version__, settings
 from pointeuse.bilan import DOSSIER_LECTEUR
+from pointeuse.pages_config.base import PageConfig
 
 FICHIER_LOGO = DOSSIER_LECTEUR / "logo.png"   # logo T-Elec déjà livré avec le lecteur de bilan
 
@@ -31,15 +33,27 @@ def texte_source() -> str:
             "voir le dossier <code>licences/</code> livré avec l'appli.")
 
 
+def texte_conditions() -> str:
+    """Bannière bleue « Conditions d'utilisation » (texte validé MP, CDC configuration.md Q9)."""
+    return ("<b>ⓘ Conditions d'utilisation</b><br>"
+            "Usage personnel : libre.<br>"
+            "En entreprise : vérifiez les conditions d'utilisation avant de l'utiliser ou de la déployer.<br>"
+            "Vos données restent sur ce poste et dans le dossier de sauvegarde que vous choisissez : "
+            "rien n'est envoyé.<br>"
+            f"{lien(settings.URL_CONDITIONS, "Conditions d'utilisation ↗")}")
+
+
 def texte_societe() -> str:
     return (f"<b>{settings.NOM_SOCIETE}</b><br>{escape(settings.PRESENTATION_SOCIETE)}<br>"
             f"{lien(settings.URL_SITE_SOCIETE)}")
 
 
-class OngletAPropos(QWidget):
+class PageAPropos(PageConfig):
+    titre = "À propos"
+    icone = "ⓘ"
 
-    def __init__(self, parent=None):
-        super().__init__(parent)
+    def __init__(self, contexte, parent=None):
+        super().__init__(contexte, parent)
         self.logo = QLabel(alignment=Qt.AlignCenter)
         image = QPixmap(str(FICHIER_LOGO))
         if not image.isNull():
@@ -48,16 +62,21 @@ class OngletAPropos(QWidget):
             self.logo.hide()
 
         self.blocs = []
-        for texte in (texte_application(), texte_source(), texte_societe()):
-            bloc = QLabel(texte, objectName="a_propos", wordWrap=True, textFormat=Qt.RichText)
+        for texte, nom in ((texte_application(), "a_propos"), (texte_source(), "a_propos"),
+                           (texte_conditions(), "info"), (texte_societe(), "a_propos")):
+            bloc = QLabel(texte, objectName=nom, wordWrap=True, textFormat=Qt.RichText)
             bloc.setOpenExternalLinks(True)   # ouvre le lien dans le navigateur
             bloc.setTextInteractionFlags(Qt.TextBrowserInteraction)
             self.blocs.append(bloc)
+        self.conditions = self.blocs[2]
 
         disposition = QVBoxLayout(self)
-        disposition.setContentsMargins(16, 16, 16, 16)
+        disposition.setContentsMargins(0, 0, 0, 0)
         disposition.setSpacing(14)
         disposition.addWidget(self.logo)
         for bloc in self.blocs:
             disposition.addWidget(bloc)
         disposition.addStretch()
+
+    def lecture_seule(self, active: bool) -> None:
+        """Rien à modifier ici : les liens restent cliquables."""

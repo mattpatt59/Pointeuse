@@ -489,16 +489,12 @@ def test_bouton_rapide_client_seul_projet_en_rouge(pointer, moteur, horloge):
     assert pointer.formulaire.projet.property("a_completer") is False
 
 
-# ─── Onglet « À propos » ─────────────────────────────────────────────────────
+# ─── En-tête du panneau (CDC configuration.md) ───────────────────────────────
 
-def test_onglet_a_propos(panneau):
-    from pointeuse import __version__, settings
+def test_panneau_deux_onglets_et_bouton_configuration(panneau):
     onglets = [panneau.onglets.tabText(i) for i in range(panneau.onglets.count())]
-    assert onglets == ["Pointer", "Insérer / Journée", "À propos"]
-    texte = " ".join(bloc.text() for bloc in panneau.a_propos.blocs)
-    assert f'href="{settings.URL_DEPOT}"' in texte
-    assert "github.com/mattpatt59/Pointeuse" in texte
-    assert f'href="{settings.URL_SITE_SOCIETE}"' in texte
-    assert __version__ in texte
-    assert all(bloc.openExternalLinks() for bloc in panneau.a_propos.blocs)
-    assert panneau.a_propos.logo.pixmap() is not None and not panneau.a_propos.logo.pixmap().isNull()
+    assert onglets == ["Pointer", "Insérer / Journée"]   # « À propos » est dans la Configuration
+    demandes = []
+    panneau.config_demandee.connect(lambda: demandes.append(True))
+    panneau.bouton_config.click()
+    assert demandes == [True]

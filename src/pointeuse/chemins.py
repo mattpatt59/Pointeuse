@@ -63,6 +63,13 @@ def dossier_externe(reglage: str, logiciel: Path | None = None) -> Path:
     return _chemin_reglage(reglage, logiciel)
 
 
+def est_dans(chemin: Path, dossier: Path) -> bool:
+    """Vrai si chemin est dossier ou l'un de ses sous-dossiers."""
+    chemin = chemin.resolve()
+    dossier = dossier.resolve()
+    return chemin == dossier or dossier in chemin.parents
+
+
 def verifier_inscriptible(dossier: Path) -> None:
     """Lève DossierNonInscriptible si on ne peut pas écrire dans le dossier."""
     try:

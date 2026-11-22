@@ -163,7 +163,7 @@ def _ajouter_en_fin(table, cle: str, valeur) -> None:
         table.value.append(None, element)
 
 
-def _verifier_nom_client(nom: str) -> str:
+def verifier_nom_client(nom: str) -> str:
     """Nom de client nettoyé (espaces autour retirés) ; lève NomInvalide / NomReserve."""
     nom = nom.strip()
     if not nom:
@@ -173,7 +173,7 @@ def _verifier_nom_client(nom: str) -> str:
     return nom
 
 
-def _verifier_nom_projet(nom: str) -> str:
+def verifier_nom_projet(nom: str) -> str:
     """Nom de projet nettoyé ; lève NomInvalide / NomReserve."""
     nom = nom.strip()
     if not nom:
@@ -183,7 +183,7 @@ def _verifier_nom_projet(nom: str) -> str:
     return nom
 
 
-def _nettoyer_taches(taches: list[str]) -> list[str]:
+def nettoyer_taches(taches: list[str]) -> list[str]:
     """Liste de tâches sans espaces autour ; lève NomInvalide si une tâche est vide ou en double."""
     propres = []
     for tache in taches:
@@ -614,7 +614,7 @@ class Config:
         Lève NomInvalide si une tâche est vide ou en double. Les tâches déjà pointées
         restent dans le CSV : la liste ne sert qu'à les proposer.
         """
-        taches = _nettoyer_taches(taches)
+        taches = nettoyer_taches(taches)
         with self._modification():
             table_client, nom_projet = self._projet(client, projet)
             visible = bool(table_client[nom_projet].get(CLE_VISIBLE, True))
@@ -623,7 +623,7 @@ class Config:
 
     def definir_taches_communes(self, taches: list[str]) -> None:
         """Remplace [taches_communes] liste ; lève NomInvalide si une tâche est vide ou en double."""
-        taches = _nettoyer_taches(taches)
+        taches = nettoyer_taches(taches)
         with self._modification():
             if "taches_communes" not in self._doc:
                 self._doc.append("taches_communes", tomlkit.table())
@@ -641,7 +641,7 @@ class Config:
         (règle de la fenêtre Configuration, CDC configuration.md Q1). Un simple
         changement de casse est permis ; un nom déjà pris lève NomInvalide.
         """
-        nouveau = _verifier_nom_client(nouveau)
+        nouveau = verifier_nom_client(nouveau)
         with self._modification():
             clients, nom = self._client(ancien)
             existant = _trouver(clients, nouveau)
@@ -654,7 +654,7 @@ class Config:
 
     def renommer_projet(self, client: str, ancien: str, nouveau: str) -> str:
         """Renomme un projet dans la config ; retourne le nom écrit. Mêmes règles que renommer_client."""
-        nouveau = _verifier_nom_projet(nouveau)
+        nouveau = verifier_nom_projet(nouveau)
         with self._modification():
             table_client, nom = self._projet(client, ancien)
             existant = _trouver(table_client, nouveau)
@@ -862,6 +862,15 @@ class Config:
         table_client[nom_projet] = nouvelle
 
     # ─── Interne ─────────────────────────────────────────────────────────────
+
+    @property
+    def signature(self):
+        """Signature (date de modif, taille) du fichier au dernier chargement ou à la dernière écriture."""
+        return self._signature
+
+    def modifie_depuis(self, signature) -> bool:
+        """Vrai si le fichier sur le disque n'a plus cette signature (modifié à côté de l'appli)."""
+        return self._lire_signature() != signature
 
     def _lire_signature(self):
         try:

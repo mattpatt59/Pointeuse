@@ -1,5 +1,5 @@
-"""Panneau ouvert au clic sur l'icône : onglets « Pointer », « Insérer / Journée » (onglet_journee.py)
-et « À propos » (onglet_a_propos.py)."""
+"""Panneau ouvert au clic sur l'icône : onglets « Pointer » et « Insérer / Journée » (onglet_journee.py),
+bouton ⚙ de l'en-tête vers la fenêtre « Configuration » (fenetre_config.py)."""
 
 from datetime import datetime
 
@@ -12,8 +12,18 @@ from pointeuse.affichage import duree_texte, minutes_ecoulees, texte_statut, tit
 from pointeuse.config import ConfigInvalide, Raccourci
 from pointeuse.formulaire import FormulaireTache
 from pointeuse.moteur import Moteur
-from pointeuse.onglet_a_propos import OngletAPropos
 from pointeuse.onglet_journee import OngletJournee
+
+
+def bouton_raccourci(raccourci: Raccourci) -> QPushButton:
+    """Bouton rapide, texte coupé « … » à la largeur d'une colonne du panneau (aussi l'aperçu de la Configuration)."""
+    colonnes = settings.COLONNES_RACCOURCIS
+    marges = 2 * 16 + (colonnes - 1) * 8          # marges de l'onglet, espace entre colonnes
+    largeur_texte = (settings.LARGEUR_PANNEAU_PX - marges) // colonnes - 2 * 14   # padding du bouton
+    bouton = QPushButton(objectName="raccourci")
+    bouton.ensurePolished()   # police de la feuille de style (gras) pour mesurer le texte
+    bouton.setText(bouton.fontMetrics().elidedText(raccourci.libelle, Qt.ElideRight, largeur_texte))
+    return bouton
 
 
 class OngletPointer(QWidget):
@@ -177,12 +187,8 @@ class OngletPointer(QWidget):
             bouton.deleteLater()
         self.boutons_raccourcis = []
         colonnes = settings.COLONNES_RACCOURCIS
-        marges = 2 * 16 + (colonnes - 1) * 8          # marges de l'onglet, espace entre colonnes
-        largeur_texte = (settings.LARGEUR_PANNEAU_PX - marges) // colonnes - 2 * 14   # padding du bouton
         for rang, raccourci in enumerate(raccourcis):
-            bouton = QPushButton(objectName="raccourci")
-            bouton.ensurePolished()   # police de la feuille de style (gras) pour mesurer le texte
-            bouton.setText(bouton.fontMetrics().elidedText(raccourci.libelle, Qt.ElideRight, largeur_texte))
+            bouton = bouton_raccourci(raccourci)
             bouton.setToolTip(self._info_raccourci(raccourci))
             bouton.clicked.connect(lambda _=False, r=raccourci: self.lancer_raccourci(r))
             self.zone_raccourcis.addWidget(bouton, rang // colonnes, rang % colonnes)
@@ -293,6 +299,8 @@ class OngletPointer(QWidget):
 class Panneau(QWidget):
     """Fenêtre principale. Fermer la fenêtre la masque : l'appli reste dans la zone de notification."""
 
+    config_demandee = Signal()   # bouton ⚙ : seul accès à la Configuration sous GNOME sans AppIndicator
+
     def __init__(self, moteur: Moteur, horloge=datetime.now, parent=None):
         super().__init__(parent, Qt.Tool | Qt.WindowStaysOnTopHint)
         self.setObjectName("panneau")
@@ -301,14 +309,22 @@ class Panneau(QWidget):
         self.setFixedWidth(settings.LARGEUR_PANNEAU_PX)
         self.quitter_a_la_fermeture = False
 
-        entete = QLabel(titre_application(), objectName="entete")
+        entete = QFrame(objectName="entete")
+        entete.setAttribute(Qt.WA_StyledBackground, True)
+        titre = QLabel(titre_application(), objectName="titre_entete")
+        self.bouton_config = QPushButton("⚙", objectName="bouton_entete")
+        self.bouton_config.setToolTip("Configuration")
+        self.bouton_config.setCursor(Qt.PointingHandCursor)
+        self.bouton_config.clicked.connect(self.config_demandee)
+        ligne_entete = QHBoxLayout(entete)
+        ligne_entete.setContentsMargins(14, 6, 8, 6)
+        ligne_entete.addWidget(titre, 1)
+        ligne_entete.addWidget(self.bouton_config)
         self.onglets = QTabWidget()
         self.pointer = OngletPointer(moteur, horloge)
         self.onglets.addTab(self.pointer, "Pointer")
         self.journee = OngletJournee(moteur, horloge)
         self.onglets.addTab(self.journee, "Insérer / Journée")
-        self.a_propos = OngletAPropos()
-        self.onglets.addTab(self.a_propos, "À propos")
         # Une action dans un onglet se voit tout de suite dans l'autre.
         self.pointer.etat_change.connect(self.journee.rafraichir)
         self.journee.etat_change.connect(self.pointer.rafraichir)

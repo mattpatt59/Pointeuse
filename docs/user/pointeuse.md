@@ -40,19 +40,19 @@ Une seule Pointeuse peut tourner sur un même dossier de fichiers.
   | Entrée | Effet |
   |---|---|
   | Ouvrir | Ouvre le panneau |
-  | Ouvrir le CSV | Ouvre `pointeuse.csv` dans le tableur |
-  | Ouvrir la config | Ouvre `pointeuse_config.toml` dans l'éditeur de texte |
   | Suivi des projets… | Statut, priorité et notes des projets (voir [suivi_projets.md](suivi_projets.md)) |
   | Bilan | Ouvre le bilan dans le navigateur (voir plus bas) |
-  | Lancer à l'ouverture de session | Case à cocher : la Pointeuse démarre avec la session |
+  | Configuration… | Tous les réglages, les fichiers et « À propos » (voir [configuration.md](configuration.md)) |
   | Quitter | Clôture la ligne en cours et ferme la Pointeuse |
 
-Le panneau a trois onglets :
+Le panneau a deux onglets :
 
 - **Pointer** : démarrer, modifier, mettre en pause, arrêter
   (voir [onglet_pointer.md](onglet_pointer.md)) ;
-- **Insérer / Journée** : ajouter une plage après coup, voir la journée ;
-- **À propos** : version, lien du code source, licences.
+- **Insérer / Journée** : ajouter une plage après coup, voir la journée.
+
+Le bouton **⚙** de l'en-tête du panneau ouvre aussi la Configuration (utile sous GNOME
+sans menu d'icône).
 
 ---
 
@@ -66,7 +66,7 @@ Le panneau a trois onglets :
   de config. Majuscules et espaces autour ne comptent pas (« alpha industrie »
   retrouve « Alpha Industrie »).
 - `PAUSE` est un nom réservé : il ne peut pas servir de client.
-- Les projets terminés peuvent être masqués (voir « Configuration »). La case
+- Les projets terminés peuvent être masqués (Configuration → Clients et projets). La case
   **Afficher les projets masqués** les fait réapparaître. Taper le nom d'un projet
   masqué permet quand même de pointer dessus, sans le réafficher.
 
@@ -192,8 +192,10 @@ une notification prévient, et l'écriture se refait toute seule une fois le fic
 
 ### Configuration — pointeuse_config.toml
 
-Créé au premier lancement avec un exemple. Il est relu automatiquement quand on le
-modifie, et les commentaires sont conservés quand la Pointeuse y ajoute un nom.
+Créé au premier lancement avec un exemple. Tout se règle depuis la fenêtre
+[Configuration](configuration.md) ; le fichier reste modifiable à la main. Il est relu
+automatiquement quand on le modifie, et les commentaires sont conservés quand la
+Pointeuse y écrit.
 
 ```toml
 [reglages]

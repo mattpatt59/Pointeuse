@@ -4,7 +4,7 @@ L'onglet affiché à l'ouverture du panneau. En haut, l'état : « En cours depu
 « En pause depuis 12:00 » ou « En pause (Repas) depuis 12:00 », avec la durée.
 
 ```
-┌─[ Pointer ]─[ Insérer / Journée ]─[ À propos ]─┐
+┌─[ Pointer ]─[ Insérer / Journée ]─────── ⚙ ─┐
 │  ● En cours depuis 09:00   0 h 25   │
 │  Client      [ Delta Services   ▾]  │
 │  Projet      [                  ▾]  │  ← en rouge : projet à compléter
@@ -42,8 +42,9 @@ avec Démarrer comme avec Modifier.
 
 Pour les tâches régulières : **un clic démarre la tâche tout de suite**.
 
-Ils se déclarent dans `pointeuse_config.toml` (menu de l'icône → Ouvrir la config), un
-bloc `[[raccourcis]]` par bouton, dans l'ordre d'affichage :
+Ils se règlent dans Configuration → **Boutons rapides** (aperçu en direct), ou à la main
+dans `pointeuse_config.toml`, un bloc `[[raccourcis]]` par bouton, dans l'ordre
+d'affichage :
 
 ```toml
 [[raccourcis]]

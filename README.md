@@ -64,7 +64,7 @@ a été retiré est affiché.
 
 Pas d'installateur, pas de droits administrateur. Le CSV et la configuration sont
 créés dans le dossier `data/`, à côté de l'exécutable. Pour le lancer à chaque démarrage : menu de l'icône →
-« Lancer à l'ouverture de session ».
+**Configuration…** → Général → « Lancer la Pointeuse à l'ouverture de session ».
 
 - **Windows** : l'exécutable n'est pas signé, SmartScreen peut avertir au premier lancement.
 - **Linux (Ubuntu GNOME)** : l'icône demande l'extension AppIndicator ; si Qt réclame
@@ -75,7 +75,7 @@ créés dans le dossier `data/`, à côté de l'exécutable. Pour le lancer à c
 | Fichier | Rôle |
 |---------|------|
 | `pointeuse.csv` | Les pointages : début, fin, client, projet, tâche, description, durée en minutes. Lisible dans un tableur. |
-| `pointeuse_config.toml` | Clients, projets, tâches et boutons rapides. Se modifie à la main, relu automatiquement. |
+| `pointeuse_config.toml` | Clients, projets, tâches, boutons rapides et réglages. Se règle dans **Configuration…** ou à la main, relu automatiquement. |
 | `pointeuse_journal.csv` | Événements du poste (démarrage, verrouillage, veille…), gardés 90 jours. |
 
 Exemple de boutons rapides dans `pointeuse_config.toml` (8 au plus) :

@@ -11,7 +11,11 @@ dossier est sur un drive ou un NAS, c'est lui qui les transporte.
 
 ---
 
-## Réglage — section `[donnees]` de `pointeuse_config.toml`
+## Réglage — Configuration → Sauvegarde et plusieurs PC
+
+La page choisit les deux dossiers (Parcourir…), affiche le nom du poste, l'état de la
+dernière sauvegarde et les PC trouvés, et propose « Sauvegarder maintenant ». Elle écrit
+la section `[donnees]` de `pointeuse_config.toml`, qui reste modifiable à la main :
 
 ```toml
 # Sauvegarde des données

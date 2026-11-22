@@ -79,8 +79,26 @@ CLIENT_PAUSE = "PAUSE"
 # ─── Interface ───────────────────────────────────────────────────────────────
 NOM_APPLICATION = "Pointeuse"
 
-# ─── Onglet « À propos » ─────────────────────────────────────────────────────
+# ─── Fenêtre « Configuration » (CDC configuration.md) ────────────────────────
+LARGEUR_FENETRE_CONFIG_PX = 820
+HAUTEUR_FENETRE_CONFIG_PX = 560
+LARGEUR_MENU_CONFIG_PX = 200            # menu des pages, à gauche
+MARQUE_PAGE_MODIFIEE = "●"              # à côté du nom d'une page modifiée et pas encore enregistrée
+# Bornes des réglages numériques (page « Pause automatique ») : le minimum vient de la
+# règle du fichier (> 0, ou ≥ 0 pour REGLAGES_ZERO_PERMIS), le maximum évite une faute de frappe.
+MAX_REGLAGES = {
+    "sauvegarde_min": 120,
+    "detection_absence_min": 120,
+    "absence_longue_h": 72,
+    "retention_journal_jours": 3650,
+}
+
+# ─── Page « À propos » de la Configuration ──────────────────────────────────
 URL_DEPOT = "https://github.com/mattpatt59/Pointeuse"
+# Conditions d'utilisation en entreprise : page du dépôt, lue en ligne pour pouvoir évoluer
+# sans nouvelle version (bannière « À propos », pied de page du bilan).
+NOM_FICHIER_CONDITIONS = "UTILISATION_EN_ENTREPRISE.md"
+URL_CONDITIONS = f"{URL_DEPOT}/blob/main/{NOM_FICHIER_CONDITIONS}"
 URL_SITE_SOCIETE = "https://t-elec.fr/"
 NOM_SOCIETE = "T-Elec"
 PRESENTATION_SOCIETE = ("Bureau d'études électronique indépendant basé à Lille : "
@@ -137,6 +155,8 @@ COULEUR_ORANGE_CLAIR = "#fff3e0"
 COULEUR_BOUTON_SECONDAIRE = "#546e7a"
 COULEUR_ROUGE = "#ef4444"
 COULEUR_ROUGE_CLAIR = "#fef2f2"
+COULEUR_BLEU = "#1565c0"                  # charte §C info (.al-info)
+COULEUR_BLEU_CLAIR = "#e3f2fd"
 COULEUR_BOUTON_SUPPRIMER = "#c62828"     # charte §E .btn--del (bouton Stop)
 
 # ─── Réglages par défaut (surchargés par [reglages] du fichier de config) ────

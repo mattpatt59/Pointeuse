@@ -95,7 +95,9 @@ La fenêtre Suivi, elle, ne montre que les notes du PC sur lequel on est.
 
 ---
 
-## Réglages — section `[suivi]` de `pointeuse_config.toml`
+## Réglages — Configuration → Suivi
+
+La page écrit la section `[suivi]` de `pointeuse_config.toml` (modifiable à la main) :
 
 ```toml
 [suivi]

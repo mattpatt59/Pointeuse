@@ -66,7 +66,7 @@ python3 -m venv .venv
 - [x] Étape 8 — absence longue sans question, journal des événements (`evenements.py`), moments non pointés dans la vue Journée
 - [x] Bilan : fusion de plusieurs fichiers autour d'un PC principal (`lecteur/fusion.js`, CDC `fusion.md`) ; pauses du principal tranchées (elles cèdent au travail du secondaire)
 - [x] Onglet « Pointer » : Modifier, Stop, Repas, boutons rapides `[[raccourcis]]` (CDC `onglet_pointer.md`)
-- [x] Onglet « À propos » : version, lien du dépôt GitHub, licences, présentation T-Elec — 220 tests au total
+- [x] Onglet « À propos » : version, lien du dépôt GitHub, licences, présentation T-Elec — 220 tests au total (devenu une page de la Configuration)
 - [x] Version 0.1.0 publiée (première version diffusée : tout ce qui précède, README illustré)
 - [x] Validation sur poste réel Linux et Windows (2026-11-18) : CDC `pointeuse.md`, `onglet_pointer.md`, `fusion.md` passés IMPLÉMENTÉ ; doc utilisateur dans `docs/user/`
 - [x] Suivi des projets : statut, priorité, notes par jour ou semaine (`suivi.py`, `fenetre_suivi.py`, `lecteur/suivi.js`, CDC `suivi_projets.md`, ADR 004)
@@ -77,7 +77,7 @@ python3 -m venv .venv
 ## Déploiement
 
 Télécharger le zip de l'OS dans les releases GitHub (ou les artefacts d'un run Actions), le dézipper où l'on veut (`Documents/`, `C:\pointeuse\`) et lancer `Pointeuse` (`Pointeuse.exe`) dans le dossier `Pointeuse/` : le CSV et la config sont créés dans `data/` à côté (sauvegarde optionnelle et bilan multi-PC : section `[donnees]`, CDC `multi_postes.md`, ADR 005).
-Menu de l'icône → « Lancer à l'ouverture de session » pour le démarrage automatique.
+Menu de l'icône → Configuration… → Général → « Lancer la Pointeuse à l'ouverture de session » pour le démarrage automatique.
 Linux : si Qt réclame `libxcb-cursor0`, l'installer (`sudo apt install libxcb-cursor0`).
 Windows : exécutable non signé, SmartScreen peut avertir au premier lancement.
 
