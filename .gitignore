@@ -16,3 +16,6 @@ docs/maquettes/profil_tmp/
 # Dossier du logiciel (ADR 005) : verrou d'instance et dossier externe par défaut
 pointeuse.lock
 data_extern/
+# Bilan généré au menu « Bilan », à côté de data/ (ADR 007)
+/bilan.html
+/bilan/

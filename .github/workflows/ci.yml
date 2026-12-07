@@ -1,13 +1,15 @@
 # Intégration continue de la Pointeuse (CDC étape 7, ADR 002).
 #  - tests      : à chaque push / pull request, sous Linux et Windows (Qt hors écran) ;
 #  - construire : exécutables portables Linux et Windows (outils/construire.py), en artefacts ;
-#  - publier    : sur un tag vX.Y.Z, release GitHub avec les deux archives.
+#  - publier    : sur un tag vX.Y.Z (ou vX.Y.ZrcN : pré-version de test), release GitHub avec les deux archives.
+#    Procédure : docs/readme.md, « Publier une version ».
 name: CI
 
 on:
   push:
     branches: [main]
-    tags: ["v*"]
+    # « V* » aussi : un tag mal écrit (V1.2) fait échouer « publier » avec un message clair au lieu de ne rien lancer.
+    tags: ["v*", "V*"]
   pull_request:
   workflow_dispatch:
 
@@ -73,7 +75,7 @@ jobs:
 
   publier:
     needs: construire
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -82,7 +84,10 @@ jobs:
       - name: Le tag correspond à la version (src/pointeuse/__init__.py)
         run: |
           version=$(python3 -c "import sys; sys.path.insert(0, 'src'); import pointeuse; print(pointeuse.__version__)")
-          test "v${version}" = "${GITHUB_REF_NAME}" || { echo "Tag ${GITHUB_REF_NAME} ≠ version v${version}"; exit 1; }
+          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+            echo "::error::Tag ${GITHUB_REF_NAME} ≠ version v${version} (src/pointeuse/__init__.py). Supprimer le tag (git push --delete origin ${GITHUB_REF_NAME}), puis : git tag v${version} && git push origin v${version}"
+            exit 1
+          fi
       - uses: actions/download-artifact@v8
         with:
           path: dist
@@ -90,4 +95,15 @@ jobs:
       - name: Release GitHub
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/*.zip --title "Pointeuse ${GITHUB_REF_NAME}" --notes-file VERSION.md
+        # Pré-version (1.2.0rc1, 2.0.0b1…) : release marquée « Pre-release », pas proposée comme la dernière.
+        # Release déjà créée à la main pour ce tag : les zip y sont ajoutés (remplacés s'ils existent).
+        run: |
+          options=()
+          if [[ "${GITHUB_REF_NAME}" =~ (a|b|rc)[0-9]+$ ]]; then
+            options+=(--prerelease)
+          fi
+          if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" dist/*.zip --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" dist/*.zip --title "Pointeuse ${GITHUB_REF_NAME}" --notes-file VERSION.md "${options[@]}"
+          fi

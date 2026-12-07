@@ -295,7 +295,8 @@ def test_inserer_plage_invalide_message(panneau, moteur, monkeypatch):
     assert moteur.journal.lire() == []
 
 
-@pytest.mark.parametrize("version, texte", [("0.1.0", "V0.1"), ("1.0.0", "V1.0"), ("0.1.2", "V0.1.2")])
+@pytest.mark.parametrize("version, texte", [("0.1.0", "V0.1"), ("1.0.0", "V1.0"), ("0.1.2", "V0.1.2"),
+                                             ("1.2.0rc1", "V1.2 RC1"), ("1.3.1rc2", "V1.3.1 RC2"), ("2.0.0b1", "V2.0 B1")])
 def test_version_courte(version, texte):
     assert version_courte(version) == texte
 

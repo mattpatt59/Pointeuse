@@ -1,6 +1,7 @@
 # Nom : essai_executable.py
 # Usage : python outils/essai_executable.py — après outils/construire.py.
 #         Lance l'exécutable hors écran 5 s : il doit tenir et créer sa config dans data/ à côté de lui.
+#         Vérifie aussi que l'archive contient les dossiers data/ et data_extern/ (vides).
 #         Utilisé par GitHub Actions ; marche aussi en local.
 # Date : 2026-11-17 (data/ : 2026-11-20)
 """Essai de fumée de l'exécutable construit (CDC étape 7)."""
@@ -10,17 +11,37 @@ import shutil
 import subprocess
 import sys
 import time
+import zipfile
 from pathlib import Path
 
 RACINE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(RACINE / "src"))
 
-from pointeuse import settings  # noqa: E402
+from pointeuse import __version__, settings  # noqa: E402
 
 DUREE_ESSAI_S = 5
 
 
+def verifier_archive() -> bool:
+    """L'archive livre data/ et data_extern/ déjà créés, à côté de l'exécutable."""
+    archives = sorted((RACINE / "dist").glob(f"{settings.NOM_APPLICATION}-{__version__}-*.zip"))
+    if not archives:
+        print(f"Aucune archive de la version {__version__} dans dist/.")
+        return False
+    attendus = {f"{settings.NOM_APPLICATION}/{nom}/" for nom in
+                (settings.NOM_DOSSIER_DONNEES, settings.DONNEES_DEFAUT["dossier_externe"])}
+    for archive in archives:
+        manquants = attendus - set(zipfile.ZipFile(archive).namelist())
+        if manquants:
+            print(f"{archive.name} : dossier(s) absent(s) : {', '.join(sorted(manquants))}")
+            return False
+    print("OK : l'archive contient " + ", ".join(sorted(attendus)) + ".")
+    return True
+
+
 def main() -> int:
+    if not verifier_archive():
+        return 1
     dossier = RACINE / "dist" / settings.NOM_APPLICATION
     nom = settings.NOM_APPLICATION
     if sys.platform == "win32":

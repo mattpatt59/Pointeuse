@@ -11,7 +11,7 @@ from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from pointeuse import evenements, settings
-from pointeuse.bilan import CsvAbsent, preparer_bilan
+from pointeuse.bilan import CsvAbsent, preparer_bilan, retirer_ancien_bilan
 from pointeuse.absence import DetecteurAbsence, creer_sources
 from pointeuse.affichage import texte_info_bulle
 from pointeuse.chemins import (DossierNonInscriptible, chemin_config, dossier_donnees, dossier_logiciel,
@@ -288,8 +288,10 @@ class Application:
             if self.copie is not None:
                 externe = self.copie.dossier_externe()
                 poste = self.copie.poste()
-            page = preparer_bilan(chemin_csv, chemin_csv.parent, self.suivi.journal_suivi.chemin,
+            # bilan.html dans le dossier du logiciel, à côté de data/ et data_extern/ (ADR 007).
+            page = preparer_bilan(chemin_csv, dossier_logiciel(), self.suivi.journal_suivi.chemin,
                                   externe, poste, self.suivi.journal_photos.chemin)
+            retirer_ancien_bilan(chemin_csv.parent)
         except CsvAbsent:
             QMessageBox.information(None, settings.NOM_APPLICATION,
                                     f"{chemin_csv.name} n'existe pas encore (il est créé à la première tâche terminée).")

@@ -98,6 +98,8 @@ le fichier n'en a pas à la fin.
 - `bilan.py` ajoute le contenu brut de chaque `pointeuse_photos.jsonl` aux données
   locales (`pointeuse_donnees_tmp.js`), avec l'adresse du dossier `photos/` du poste
   (`../photos/` pour le poste local, `file:///…/photos/` pour les autres).
+  **Remplacé par l'ADR 007** : adresses relatives à `bilan.html` (`data/photos/`,
+  `data_extern/<PC>/photos/`), `file://` seulement pour un dossier externe hors du dossier du logiciel.
 - Les images ne sont pas recopiées dans `bilan/` : la page les charge sur place.
 - Changement de structure de `window.POINTEUSE_CSV` → `VERSION_DONNEES_BILAN` passe à `4`.
 - Mêmes règles de lecture codées deux fois (`photos.py`, `lecteur/photos.js`), testées

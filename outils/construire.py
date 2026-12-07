@@ -32,6 +32,9 @@ FICHIERS_LIVRES = [   # copiés à côté de l'exécutable
     (RACINE / "licences" / "GPL-3.0.txt", "licences/GPL-3.0.txt"),
     (RACINE / "docs" / "exemples" / "pointeuse_config.toml", "pointeuse_config.exemple.toml"),
 ]
+# Dossiers livrés vides à côté de l'exécutable : on voit tout de suite où vont les données de ce PC
+# et où déposer les sauvegardes des autres PC pour le bilan (ADR 005).
+DOSSIERS_LIVRES = [settings.NOM_DOSSIER_DONNEES, settings.DONNEES_DEFAUT["dossier_externe"]]
 # Modules Qt jamais utilisés : allège l'archive si PySide6 « complet » est installé (poste de dev).
 MODULES_EXCLUS = ["PySide6.QtWebEngineCore", "PySide6.QtWebEngineWidgets", "PySide6.QtQml",
                   "PySide6.QtQuick", "PySide6.Qt3DCore", "PySide6.QtMultimedia", "PySide6.QtPdf",
@@ -91,6 +94,8 @@ def construire() -> Path:
         cible = dossier / destination
         cible.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, cible)
+    for nom in DOSSIERS_LIVRES:
+        (dossier / nom).mkdir(exist_ok=True)
     return dossier
 
 

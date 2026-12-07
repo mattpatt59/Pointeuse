@@ -125,9 +125,11 @@ LICENCE_APPLICATION = "MIT"
 HAUTEUR_LOGO_A_PROPOS_PX = 56
 
 # ─── Bilan (menu de l'icône) ────────────────────────────────────────────────
-# Lecteur HTML/JS livré avec l'appli (src/pointeuse/lecteur/). Au clic, il est copié à côté du CSV avec les données en .js,
-# puis ouvert dans le navigateur : rien n'est envoyé, fonctionne hors connexion (ADR 003).
-NOM_DOSSIER_BILAN = "bilan"
+# Lecteur HTML/JS livré avec l'appli (src/pointeuse/lecteur/). Au clic, il est copié dans le dossier du logiciel
+# avec les données en .js, puis ouvert dans le navigateur : rien n'est envoyé, fonctionne hors connexion (ADR 003).
+# bilan.html à côté de data/ et data_extern/ : les photos s'y lisent par des chemins relatifs (ADR 007).
+NOM_PAGE_BILAN = "bilan.html"
+NOM_DOSSIER_BILAN = "bilan"            # scripts, feuille de style, logo et données de la page, à côté de bilan.html
 NOM_FICHIER_DONNEES_BILAN = "pointeuse_donnees_tmp.js"
 MARQUEUR_DONNEES_BILAN = "<!-- POINTEUSE:DONNEES -->"
 VERSION_DONNEES_BILAN = 4   # 2 : + suivi des projets (ADR 004) ; 3 : + postes du dossier externe (ADR 005) ; 4 : + photos (ADR 006) ; = DONNEES_LOCALES_VERSION dans lecteur/pointeuse.js

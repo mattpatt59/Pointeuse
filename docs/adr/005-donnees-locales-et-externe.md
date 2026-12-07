@@ -38,8 +38,9 @@ Contraintes :
 
 - **Dossier du logiciel** : celui de l'exécutable (racine du dépôt en développement). Il
   contient le verrou `pointeuse.lock` (jamais copié) et, par défaut, `data_extern/`.
-- **`data/`** : config, CSV, journal des événements, journal de suivi, JSON en cours,
-  dossier `bilan/`. Seul endroit lu et écrit pour travailler.
+  Depuis l'ADR 007, il contient aussi le bilan (`bilan.html`, `bilan/`).
+- **`data/`** : config, CSV, journal des événements, journal de suivi, JSON en cours
+  (dossier `bilan/` jusqu'à la 1.2.0 : déplacé par l'ADR 007). Seul endroit lu et écrit pour travailler.
 - **Dossier de sauvegarde** : réglage `[donnees] dossier_de_sauvegarde` (absolu, ou
   relatif au dossier du logiciel). Cible de la copie ; **son nom est le nom du poste**.
 - **Dossier externe** : réglage `[donnees] dossier_externe` (absolu, ou relatif au dossier

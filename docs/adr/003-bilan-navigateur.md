@@ -36,7 +36,7 @@ dépôt** pour le lecteur (pas de contrat à tenir entre deux dépôts).
   `fusion.js`, `pointeuse.js`, `logo.png`), utilisé hors ligne : liens vers le
   site en adresses absolues, logo dans le dossier.
 - Menu de l'icône « **Bilan** » (`bilan.py`) : copie le lecteur dans
-  `<dossier du programme>/bilan/`, convertit le CSV en
+  `<dossier du programme>/bilan/` (page `bilan.html` à côté depuis l'ADR 007), convertit le CSV en
   `pointeuse_donnees_tmp.js` → `window.POINTEUSE_CSV = {version, nom, texte, suivi}`
   (`suivi` = `{nom, texte}` du journal de suivi, ou `null` : ajouté en version 2, ADR 004)
   (`json.dumps`, tout est échappé), remplace le marqueur `<!-- POINTEUSE:DONNEES -->` de

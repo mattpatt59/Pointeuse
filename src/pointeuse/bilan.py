@@ -1,15 +1,17 @@
 """Bilan dans le navigateur (menu de l'icône « Bilan », ADR 003).
 
-Le lecteur HTML/JS (dossier lecteur/, hors ligne) est copié
-dans data/bilan/, avec le CSV converti en script :
-pointeuse_donnees_tmp.js → window.POINTEUSE_CSV = {version, nom, texte, suivi, photos,
+Le lecteur HTML/JS (dossier lecteur/, hors ligne) est copié dans le dossier du logiciel :
+bilan.html à côté de data/ et data_extern/, ses scripts et le CSV converti en script dans
+bilan/ (ADR 007) :
+bilan/pointeuse_donnees_tmp.js → window.POINTEUSE_CSV = {version, nom, texte, suivi, photos,
 dossier_photos, postes, note}, où suivi vaut {nom, texte} (contenu brut du
 pointeuse_suivi.jsonl, lu par lecteur/suivi.js, ADR 004) ou null s'il n'y a pas encore de
 note ; photos de même pour pointeuse_photos.jsonl (lecteur/photos.js, ADR 006), et
-dossier_photos l'adresse du dossier photos/ (« ../photos/ » pour ce poste).
+dossier_photos l'adresse du dossier photos/ (« data/photos/ » pour ce poste).
 Plusieurs PC (ADR 005) : postes = [{poste, csv, suivi, photos, dossier_photos}] lus dans
 <dossier externe>/*/ (sauf le poste courant, déjà lu en local), csv, suivi et photos valant
-{nom, texte} ou null, dossier_photos une adresse file:// ; note = texte à afficher si le
+{nom, texte} ou null, dossier_photos relatif à bilan.html (« data_extern/<PC>/photos/ »),
+ou adresse file:// si le dossier externe est ailleurs ; note = texte à afficher si le
 dossier externe est injoignable (vide sinon).
 Les images ne sont pas recopiées : la page les charge sur place.
 Une page ouverte en file:// ne peut pas lire un fichier par elle-même, mais peut charger
@@ -20,8 +22,10 @@ import json
 import shutil
 import time
 from pathlib import Path
+from urllib.parse import quote
 
 from pointeuse import settings
+from pointeuse.chemins import est_dans
 
 DOSSIER_LECTEUR = Path(__file__).resolve().parent / "lecteur"
 FICHIERS_LECTEUR = ("pointeuse.css", "fusion.js", "suivi.js", "photos.js", "pointeuse.js", "logo.png")
@@ -39,13 +43,22 @@ def _fichier(chemin: Path) -> dict | None:
     return {"nom": chemin.name, "texte": chemin.read_text(encoding="utf-8-sig", errors="replace")}
 
 
-def adresse_photos(dossier: Path) -> str:
-    """Adresse file:// du dossier photos/ d'un poste, terminée par « / » (ADR 006)."""
-    return (dossier / settings.NOM_DOSSIER_PHOTOS).resolve().as_uri() + "/"
+def adresse_photos(dossier: Path, base: Path) -> str:
+    """Adresse du dossier photos/ d'un poste vue depuis bilan.html (dans base), terminée par « / ».
+
+    Relative si le dossier est sous base (« data/photos/ », « data_extern/atelier/photos/ ») :
+    ni lecteur, ni partage réseau, ni adresse file:// à écrire juste (ADR 007). Sinon, adresse
+    file:// absolue (dossier externe sur un autre disque)."""
+    photos = dossier / settings.NOM_DOSSIER_PHOTOS
+    if est_dans(photos, base):
+        relatif = photos.resolve().relative_to(base.resolve())
+        return "".join(quote(morceau) + "/" for morceau in relatif.parts)
+    return photos.resolve().as_uri() + "/"
 
 
-def lire_postes(externe: Path | None, poste: str) -> tuple[list[dict], str]:
+def lire_postes(externe: Path | None, poste: str, base: Path) -> tuple[list[dict], str]:
     """(postes, note) : un poste par sous-dossier du dossier externe, sauf `poste` (ce PC).
+    base : dossier de bilan.html, pour les adresses des photos.
 
     Un dossier sans pointeuse.csv, ni journal de suivi, ni journal de photos est ignoré. Un dossier externe absent ou
     illisible n'empêche pas le bilan : seul ce poste est affiché, avec une note."""
@@ -65,7 +78,7 @@ def lire_postes(externe: Path | None, poste: str) -> tuple[list[dict], str]:
             if csv is None and suivi is None and photos is None:
                 continue
             postes.append({"poste": dossier.name, "csv": csv, "suivi": suivi, "photos": photos,
-                           "dossier_photos": adresse_photos(dossier)})
+                           "dossier_photos": adresse_photos(dossier, base)})
     except OSError as erreur:
         return postes, f"Dossier externe illisible ({externe}) : {erreur}"
     return postes, ""
@@ -92,9 +105,26 @@ def script_donnees(nom: str, texte: str, suivi: tuple[str, str] | None = None,
             f"window.POINTEUSE_CSV = {json.dumps(donnees, ensure_ascii=True)};\n")
 
 
-def preparer_bilan(chemin_csv: Path, dossier_donnees: Path, chemin_suivi: Path | None = None,
+def retirer_ancien_bilan(dossier_donnees: Path) -> None:
+    """Efface data/bilan/ des versions précédentes (le bilan est maintenant dans le dossier du
+    logiciel, ADR 007) : seulement les fichiers que la Pointeuse y écrivait, puis le dossier s'il
+    est vide. Un échec est sans conséquence (le dossier reste, inutilisé)."""
+    ancien = dossier_donnees / settings.NOM_DOSSIER_BILAN
+    if not ancien.is_dir():
+        return
+    try:
+        for nom in (*FICHIERS_LECTEUR, settings.NOM_FICHIER_DONNEES_BILAN, "index.html"):
+            (ancien / nom).unlink(missing_ok=True)
+        if not any(ancien.iterdir()):
+            ancien.rmdir()
+    except OSError:
+        pass
+
+
+def preparer_bilan(chemin_csv: Path, dossier_page: Path, chemin_suivi: Path | None = None,
                    externe: Path | None = None, poste: str = "", chemin_photos: Path | None = None) -> Path:
-    """Écrit le dossier bilan/ et renvoie le chemin de sa page index.html.
+    """Écrit bilan.html et le dossier bilan/ dans dossier_page (le dossier du logiciel, à côté de
+    data/ et data_extern/, ADR 007) et renvoie le chemin de bilan.html.
 
     chemin_suivi : pointeuse_suivi.jsonl, transmis brut s'il existe (les règles de lecture sont
     appliquées par la page : lignes abîmées signalées là-bas, pas ici).
@@ -113,13 +143,10 @@ def preparer_bilan(chemin_csv: Path, dossier_donnees: Path, chemin_suivi: Path |
     dossier_photos = ""
     if chemin_photos is not None and chemin_photos.exists():
         photos = (chemin_photos.name, chemin_photos.read_text(encoding="utf-8-sig", errors="replace"))
-        dossier_photos = adresse_photos(chemin_photos.parent)
-        if chemin_photos.parent.resolve() == dossier_donnees.resolve():
-            # Relatif à data/bilan/index.html : le dossier data/ peut être déplacé ou zippé.
-            dossier_photos = f"../{settings.NOM_DOSSIER_PHOTOS}/"
-    postes, note = lire_postes(externe, poste)
+        dossier_photos = adresse_photos(chemin_photos.parent, dossier_page)
+    postes, note = lire_postes(externe, poste, dossier_page)
 
-    dossier = dossier_donnees / settings.NOM_DOSSIER_BILAN
+    dossier = dossier_page / settings.NOM_DOSSIER_BILAN
     dossier.mkdir(parents=True, exist_ok=True)
     for nom in FICHIERS_LECTEUR:
         shutil.copyfile(DOSSIER_LECTEUR / nom, dossier / nom)
@@ -129,12 +156,15 @@ def preparer_bilan(chemin_csv: Path, dossier_donnees: Path, chemin_suivi: Path |
     page = (DOSSIER_LECTEUR / "index.html").read_text(encoding="utf-8")
     balise = f'<script src="{settings.NOM_FICHIER_DONNEES_BILAN}"></script>'
     page = page.replace(settings.MARQUEUR_DONNEES_BILAN, balise)
+    # Fichiers de la page dans bilan/, la page à côté de data/.
     # « ?v=… » change à chaque clic sur « Bilan » : le navigateur ne peut pas resservir de son cache
     # des données ou un script d'une génération précédente (vu sous Firefox : ancienne priorité affichée).
     jeton = time.time_ns()
     for nom in (*FICHIERS_LECTEUR, settings.NOM_FICHIER_DONNEES_BILAN):
+        suffixe = ""
         if nom.endswith((".js", ".css")):
-            page = page.replace(f'"{nom}"', f'"{nom}?v={jeton}"')
-    chemin_page = dossier / "index.html"
+            suffixe = f"?v={jeton}"
+        page = page.replace(f'"{nom}"', f'"{settings.NOM_DOSSIER_BILAN}/{nom}{suffixe}"')
+    chemin_page = dossier_page / settings.NOM_PAGE_BILAN
     chemin_page.write_text(page, encoding="utf-8")
     return chemin_page

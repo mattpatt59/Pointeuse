@@ -277,7 +277,7 @@ def test_lire_postes(tmp_path):
     (externe / "vide").mkdir()                                              # ignoré
     ecrire(externe / "orphelin.csv", CSV)                                   # fichier : ignoré
 
-    postes, note = lire_postes(externe, "bureau")
+    postes, note = lire_postes(externe, "bureau", tmp_path)
     assert note == ""
     assert [p["poste"] for p in postes] == ["atelier", "portable", "tablette"]
     assert postes[0]["csv"] == {"nom": settings.NOM_FICHIER_CSV, "texte": CSV + "a\n"}
@@ -285,15 +285,18 @@ def test_lire_postes(tmp_path):
     assert postes[0]["photos"] is None
     assert postes[1]["csv"] is None
     assert postes[2]["photos"] == {"nom": settings.NOM_FICHIER_PHOTOS, "texte": "{}\n"}
-    # Adresse file:// absolue du dossier photos/ du poste, terminée par « / » (ADR 006).
+    # Dossier externe sous le dossier de bilan.html : adresse relative, terminée par « / » (ADR 007).
+    assert postes[2]["dossier_photos"] == "externe/tablette/photos/"
+    # Ailleurs (autre disque, NAS) : adresse file:// absolue.
+    postes, _ = lire_postes(externe, "bureau", tmp_path / "logiciel")
     assert postes[2]["dossier_photos"] == (externe / "tablette" / settings.NOM_DOSSIER_PHOTOS).resolve().as_uri() + "/"
 
 
 def test_lire_postes_dossier_absent(tmp_path):
-    postes, note = lire_postes(tmp_path / "Z", "bureau")
+    postes, note = lire_postes(tmp_path / "Z", "bureau", tmp_path)
     assert postes == []
     assert "introuvable" in note
-    assert lire_postes(None, "bureau") == ([], "")
+    assert lire_postes(None, "bureau", tmp_path) == ([], "")
 
 
 def test_preparer_bilan_avec_postes(tmp_path):
@@ -301,8 +304,8 @@ def test_preparer_bilan_avec_postes(tmp_path):
     csv = ecrire(data / settings.NOM_FICHIER_CSV, CSV)
     externe = tmp_path / "externe"
     ecrire(externe / "atelier" / settings.NOM_FICHIER_CSV, CSV + "b\n")
-    preparer_bilan(csv, data, None, externe, "bureau")
-    donnees = relire_donnees((data / settings.NOM_DOSSIER_BILAN / settings.NOM_FICHIER_DONNEES_BILAN)
+    preparer_bilan(csv, tmp_path, None, externe, "bureau")
+    donnees = relire_donnees((tmp_path / settings.NOM_DOSSIER_BILAN / settings.NOM_FICHIER_DONNEES_BILAN)
                              .read_text(encoding="utf-8"))
     assert donnees["version"] == settings.VERSION_DONNEES_BILAN
     assert [p["poste"] for p in donnees["postes"]] == ["atelier"]
@@ -324,7 +327,7 @@ def test_entrees_donnees_locales_js():
     page_js = (DOSSIER_LECTEUR / "pointeuse.js").read_text(encoding="utf-8")
     donnees = {"version": settings.VERSION_DONNEES_BILAN, "nom": "pointeuse.csv", "texte": "L",
                "suivi": {"nom": "s.jsonl", "texte": "S"},
-               "photos": {"nom": "p.jsonl", "texte": "F"}, "dossier_photos": "../photos/",
+               "photos": {"nom": "p.jsonl", "texte": "F"}, "dossier_photos": "data/photos/",
                "postes": [{"poste": "atelier", "csv": {"nom": "pointeuse.csv", "texte": "A"}, "suivi": None,
                            "photos": None, "dossier_photos": "file:///x/atelier/photos/"},
                           {"poste": "portable", "csv": None, "suivi": {"nom": "s.jsonl", "texte": "P"},
@@ -339,7 +342,7 @@ def test_entrees_donnees_locales_js():
     assert [(e["poste"], e["texte"]) for e in entrees["csv"]] == [("local", "L"), ("atelier", "A")]
     assert [(e["poste"], e["texte"]) for e in entrees["suivi"]] == [("local", "S"), ("portable", "P")]
     assert [(e["poste"], e["texte"], e["dossier"]) for e in entrees["photos"]] == [
-        ("local", "F", "../photos/"), ("portable", "G", "file:///x/portable/photos/")]
+        ("local", "F", "data/photos/"), ("portable", "G", "file:///x/portable/photos/")]
 
 
 # ─── Câblage dans l'application ──────────────────────────────────────────────

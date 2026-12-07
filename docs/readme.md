@@ -43,6 +43,7 @@ python3 -m venv .venv
 | `assets/` | Icônes (horloge), ressources UI |
 | `data/` | Données de travail du poste : config, CSV, journaux (non commité) |
 | `data_extern/` | Dossier externe par défaut, lu par le bilan : un sous-dossier par autre PC (non commité) |
+| `bilan.html`, `bilan/` | Bilan généré au menu « Bilan », à côté de `data/` (ADR 007, non commité) |
 | `docs/cdc/` | Cahiers des charges et spécifications |
 | `docs/adr/` | Décisions d'architecture |
 | `docs/user/` | Doc utilisateur (modules IMPLÉMENTÉ uniquement) |
@@ -78,13 +79,38 @@ python3 -m venv .venv
 
 ## Déploiement
 
-Télécharger le zip de l'OS dans les releases GitHub (ou les artefacts d'un run Actions), le dézipper où l'on veut (`Documents/`, `C:\pointeuse\`) et lancer `Pointeuse` (`Pointeuse.exe`) dans le dossier `Pointeuse/` : le CSV et la config sont créés dans `data/` à côté (sauvegarde optionnelle et bilan multi-PC : section `[donnees]`, CDC `multi_postes.md`, ADR 005).
+Télécharger le zip de l'OS dans les releases GitHub (ou les artefacts d'un run Actions), le dézipper où l'on veut (`Documents/`, `C:\pointeuse\`) et lancer `Pointeuse` (`Pointeuse.exe`) dans le dossier `Pointeuse/` (livré avec `data/` et `data_extern/` vides) : le CSV et la config sont créés dans `data/` à côté (sauvegarde optionnelle et bilan multi-PC : section `[donnees]`, CDC `multi_postes.md`, ADR 005).
 Menu de l'icône → Configuration… → Général → « Lancer la Pointeuse à l'ouverture de session » pour le démarrage automatique.
 Linux : si Qt réclame `libxcb-cursor0`, l'installer (`sudo apt install libxcb-cursor0`).
 Windows : exécutable non signé, SmartScreen peut avertir au premier lancement.
 
-Publier une version : version dans `src/pointeuse/__init__.py` (`__version__`, seule source, affichée « Pointeuse V0.1 » dans le panneau) + `VERSION.md`, commit, puis `git tag vX.Y.Z && git push --tags`.
-Ne jamais livrer `data/`.
+Ne jamais livrer le contenu de `data/` (le zip contient le dossier, vide).
+
+### Publier une version
+
+Le tag déclenche tout : tests Linux + Windows, construction des deux zip, release GitHub
+avec les zip attachés. **Ne pas créer la release à la main** sur GitHub (si elle existe déjà,
+la CI y ajoute seulement les zip).
+
+Le tag s'écrit **`v` minuscule + la version complète** de `src/pointeuse/__init__.py` :
+`v1.2.0`, `v1.2.0rc1` — pas `V1.2`. Un tag qui ne correspond pas fait échouer le job
+« publier » avec la commande à taper.
+
+1. **Pré-version de test** (« release candidate ») :
+   - `__version__ = "1.2.0rc1"` dans `src/pointeuse/__init__.py` (affiché « Pointeuse V1.2 RC1 ») ;
+   - `VERSION.md` : section de la version, notée « pré-version 1.2.0rc1, en test » ;
+   - commit, push, puis `git tag v1.2.0rc1 && git push origin v1.2.0rc1` ;
+   - la release est marquée **Pre-release** automatiquement (pas proposée comme « Latest ») ;
+   - à tester sur les postes ; correction → `1.2.0rc2`, tag `v1.2.0rc2`, etc.
+2. **Version finale**, une fois la pré-version validée :
+   - `__version__ = "1.2.0"`, `VERSION.md` : `## [1.2.0] - AAAA-MM-JJ` ;
+   - commit, push, puis `git tag v1.2.0 && git push origin v1.2.0` → release normale.
+3. Suivre le run : onglet **Actions** du dépôt (ou `gh run watch`). Environ 5 min.
+
+Tag erroné déjà poussé : `git push --delete origin <tag> && git tag -d <tag>`
+(et `gh release delete <tag>` si une release a été créée).
+Pré-versions : format PEP 440 (`a1`, `b1`, `rc1` collés à la version), le zip s'appelle
+`Pointeuse-1.2.0rc1-<os>-<machine>.zip`.
 
 ## Règles de travail
 

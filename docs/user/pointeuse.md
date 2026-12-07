@@ -143,7 +143,9 @@ minutes manquantes (sauf absence longue). On perd au plus 5 minutes, rattrapable
 ## Bilan
 
 Menu de l'icône → **Bilan** : le CSV s'ouvre dans le navigateur, déjà chargé. Tout
-reste en local, rien n'est envoyé.
+reste en local, rien n'est envoyé. La page est écrite à côté de l'exécutable
+(`bilan.html` et son dossier `bilan/`), réécrite à chaque clic sur « Bilan » : on peut
+la rouvrir directement, elle montre les données du dernier clic.
 
 - **Période** : cette semaine, semaine dernière, ce mois-ci, mois dernier, cette année,
   tout le fichier, ou dates choisies.
@@ -163,7 +165,8 @@ moment (voir [fusion.md](fusion.md)).
 
 ## Les fichiers
 
-Dans le dossier `data/`, à côté de l'exécutable (sauf le verrou, à côté de l'exécutable).
+Dans le dossier `data/`, à côté de l'exécutable (sauf le verrou et le bilan, à côté de
+l'exécutable). Les dossiers `data/` et `data_extern/` sont livrés dans le zip, vides.
 Sauvegarde automatique possible : voir [multi_postes.md](multi_postes.md).
 
 | Fichier | Rôle |
@@ -175,6 +178,7 @@ Sauvegarde automatique possible : voir [multi_postes.md](multi_postes.md).
 | `pointeuse_photos.jsonl`, `photos/` | Photos des projets et leurs légendes (voir [suivi_projets.md](suivi_projets.md)). Ne pas renommer les images. |
 | `pointeuse_en_cours.json` | Sauvegarde de la ligne en cours. Ne pas modifier. |
 | `pointeuse.lock` | Empêche un deuxième lancement. Ne pas modifier. |
+| `bilan.html`, `bilan/` | Le bilan, régénéré à chaque clic sur « Bilan ». Ne pas modifier. |
 
 ### pointeuse.csv
 

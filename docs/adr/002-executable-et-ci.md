@@ -58,6 +58,10 @@ Workflow `.github/workflows/ci.yml` :
 3. **publier** (tag `vX.Y.Z` seulement) : vérifie que le tag correspond à la version de
    `src/pointeuse/__init__.py` (`__version__`), puis crée la release GitHub avec les deux zip, et `VERSION.md` comme
    notes de version.
+   *Ajout 2026-12-07* : pré-versions `vX.Y.ZrcN` (ou `aN`, `bN`) publiées en **Pre-release** ;
+   un tag `V*` lance aussi le workflow, pour échouer avec un message clair (le tag `V1.2`
+   n'avait rien déclenché) ; release déjà créée à la main : les zip y sont ajoutés.
+   Procédure : `docs/readme.md`, « Publier une version ».
 
 ---
 
@@ -65,11 +69,12 @@ Workflow `.github/workflows/ci.yml` :
 
 - Livraison = un zip par OS : `Pointeuse-<version>-<os>-<machine>.zip`, qui contient
   `Pointeuse/` avec l'exécutable, `_internal/`, `LICENSE.txt`, `LICENCES_TIERS.md`,
-  `licences/` (LGPL v3 + GPL v3) et `pointeuse_config.exemple.toml`.
+  `licences/` (LGPL v3 + GPL v3), `pointeuse_config.exemple.toml` et les dossiers vides
+  `data/` et `data_extern/` (vérifiés par `essai_executable.py`).
 - Le CDC (« un seul fichier ») est amendé : un seul **dossier**.
 - Linux : sur certaines distributions, Qt demande le paquet système `libxcb-cursor0`
   (Ubuntu : `sudo apt install libxcb-cursor0`).
 - Pas de signature de code : Windows SmartScreen peut avertir au premier lancement
   (« Informations complémentaires » → « Exécuter quand même »).
-- Faire une release : mettre la version à jour dans `src/pointeuse/__init__.py` (`__version__`, seule source : `pyproject.toml` la lit) et `VERSION.md`, commiter,
-  `git tag v0.1.0 && git push --tags`.
+- Faire une release : voir `docs/readme.md`, « Publier une version » (pré-version
+  `vX.Y.ZrcN`, puis `vX.Y.Z`).

@@ -186,6 +186,8 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
   texte de son journal de photos et l'adresse de son dossier de photos :
   - ce PC : `../photos/`, relatif à `data/bilan/index.html` ;
   - autre PC : adresse `file://` absolue de `save/pc_MP2/photos/`.
+  - *(2026-12-07, retour de test Windows : photos non affichées → ADR 007 : `bilan.html` à la
+    racine du logiciel, adresses relatives `data/photos/`, `data_extern/<PC>/photos/`.)*
 - **Affichage** (vue « Suivi des projets » uniquement) : sous chaque projet, les photos dont la
   `date_photo` est **dans la période sélectionnée**, triées par date, avec la date, l'heure
   et la légende sous chaque miniature (`<img loading="lazy">`). Le poste est indiqué

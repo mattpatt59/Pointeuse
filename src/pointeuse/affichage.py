@@ -1,5 +1,6 @@
 """Textes affichés (statut, info-bulle) : fonctions pures, testables sans Qt."""
 
+import re
 from datetime import date, datetime, timedelta
 
 from pointeuse import __version__, settings
@@ -8,11 +9,18 @@ from pointeuse.moteur import LigneOuverte
 
 
 def version_courte(version: str = __version__) -> str:
-    """« 0.1.0 » → « V0.1 » ; « 0.1.2 » → « V0.1.2 » (le correctif n'est montré que s'il existe)."""
-    morceaux = version.split(".")
+    """« 0.1.0 » → « V0.1 » ; « 0.1.2 » → « V0.1.2 » (le correctif n'est montré que s'il existe) ;
+    pré-version « 1.2.0rc1 » → « V1.2 RC1 » (versions de test, docs/readme.md « Publier une version »)."""
+    numero = version
+    pre_version = ""
+    trouve = re.fullmatch(r"([0-9.]+)(a|b|rc)([0-9]+)", version)
+    if trouve:
+        numero = trouve.group(1)
+        pre_version = f" {trouve.group(2).upper()}{trouve.group(3)}"
+    morceaux = numero.split(".")
     while len(morceaux) > 2 and morceaux[-1] == "0":
         morceaux.pop()
-    return "V" + ".".join(morceaux)
+    return "V" + ".".join(morceaux) + pre_version
 
 
 def titre_application() -> str:

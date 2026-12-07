@@ -2,9 +2,18 @@
 
 ## [Non publié]
 
-## [1.2.0] - 2026-12-07
+## [1.2.0] - pré-version 1.2.0rc1, en test
+
+La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est pas la 1.2.0 : la
+1.2.0 sort après validation de la 1.2.0rc1.
+
+### Corrigé (retours de test de la 1.2)
+- Bilan sous Windows : photos des projets non affichées. Le bilan est maintenant écrit **à côté de l'exécutable** (`bilan.html` + dossier `bilan/`) et lit les photos par des chemins relatifs `data/photos/…` et `data_extern/<PC>/photos/…` (plus d'adresse `file://` absolue, sauf dossier externe hors du dossier de la Pointeuse). L'ancien `data/bilan/` est effacé au premier clic sur « Bilan » (ADR 007)
+- Zip livré : dossiers `data/` et `data_extern/` déjà créés (vides), contrôlés par l'essai de la CI
+- Release : un tag poussé crée la release avec les zip, à condition qu'il s'écrive `v` + version complète (`v1.2.0`) ; le tag `V1.2` ne déclenchait rien. Un tag `V…` fait maintenant échouer le job « publier » avec la commande à taper ; une release créée à la main reçoit les zip
 
 ### Ajouté
+- Pré-versions de test : version `1.2.0rc1` (affichée « Pointeuse V1.2 RC1 »), tag `v1.2.0rc1` → release GitHub marquée **Pre-release**. Procédure dans `docs/readme.md`, « Publier une version »
 - Configuration, écriture depuis l'appli (préparation de la fenêtre « Configuration ») : lot de modifications `Config.modifications()` (une seule écriture, résultat vérifié, rien d'écrit en cas d'erreur), réglages `[suivi]` et `[donnees]`, masquer / ré-afficher, renommer, supprimer un client ou un projet, tâches d'un projet et tâches communes, boutons rapides. Commentaires et mise en forme du fichier conservés (CDC configuration.md étape 1)
 - Fenêtre « Configuration » (menu de l'icône → Configuration…, bouton ⚙ de l'en-tête du panneau) : pages Général, Clients et projets, Tâches communes, Boutons rapides (avec aperçu), Pause automatique, Suivi, Sauvegarde et plusieurs PC, Fichiers, À propos. OK / Appliquer / Annuler, page modifiée marquée ●, rien d'écrit si une valeur est refusée ; un client ou un projet déjà pointé ne se renomme ni ne se supprime (Masquer) ; ⚡ créer un bouton rapide depuis un projet ; fichier modifié à la main pendant la saisie : Recharger / Écraser / Annuler ; config illisible : lecture seule (CDC configuration.md étapes 2 à 8)
 - Conditions d'utilisation : page `UTILISATION_EN_ENTREPRISE.md` (usage personnel libre, en entreprise se renseigner avant : RGPD, information des salariés, CSE, CNIL), livrée dans le zip, liée depuis la bannière de la page À propos, le pied de page du bilan et le README (CDC configuration.md étape 9)
