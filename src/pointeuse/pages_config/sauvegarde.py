@@ -9,6 +9,7 @@ from pointeuse import settings
 from pointeuse.chemins import dossier_externe, dossier_sauvegarde, est_dans
 from pointeuse.copie_externe import Etat
 from pointeuse.pages_config.base import ErreurPage, PageConfig, aide, marquer_erreur, titre_section
+from pointeuse.photos import volume_photos
 
 
 def postes_trouves(dossier: Path) -> list[str]:
@@ -17,6 +18,14 @@ def postes_trouves(dossier: Path) -> list[str]:
         return sorted(enfant.name for enfant in dossier.iterdir() if enfant.is_dir())
     except OSError:
         return []
+
+
+def texte_photos(nombre: int, octets: int) -> str:
+    """« Photos : 12 image(s), 3,4 Mo. » (pour information : seules les nouvelles sont recopiées)."""
+    if nombre == 0:
+        return "Photos : aucune pour l'instant."
+    taille = f"{octets / settings.OCTETS_PAR_MO:.1f}".replace(".", ",")
+    return f"Photos : {nombre} image(s), {taille} Mo (seules les nouvelles sont recopiées)."
 
 
 class PageSauvegarde(PageConfig):
@@ -43,6 +52,7 @@ class PageSauvegarde(PageConfig):
         ligne_sauvegarde.addWidget(bouton_parcourir)
         ligne_sauvegarde.addWidget(bouton_vider)
         self.nom_poste = aide("")
+        self.photos = aide("")
         self.etat = QLabel(wordWrap=True)
         self.bouton_maintenant = QPushButton("Sauvegarder maintenant")
         self.bouton_maintenant.clicked.connect(self.sauvegarde_demandee)
@@ -68,10 +78,11 @@ class PageSauvegarde(PageConfig):
         disposition.setContentsMargins(0, 0, 0, 0)
         disposition.setSpacing(8)
         disposition.addWidget(titre_section("Dossier de sauvegarde"))
-        disposition.addWidget(aide("Après chaque enregistrement, data/ (CSV, config, journal, suivi) y est recopié. "
-                                   "Chemin absolu, ou relatif au dossier du logiciel."))
+        disposition.addWidget(aide("Après chaque enregistrement, data/ (CSV, config, journal, suivi, photos) y "
+                                   "est recopié. Chemin absolu, ou relatif au dossier du logiciel."))
         disposition.addLayout(ligne_sauvegarde)
         disposition.addWidget(self.nom_poste)
+        disposition.addWidget(self.photos)
         disposition.addLayout(ligne_etat)
         disposition.addSpacing(8)
         disposition.addWidget(titre_section("Dossier externe (lu par le bilan)"))
@@ -142,6 +153,7 @@ class PageSauvegarde(PageConfig):
             self.postes.setText("Postes trouvés : " + ", ".join(postes))
         else:
             self.postes.setText("Aucun poste trouvé pour l'instant.")
+        self.photos.setText(texte_photos(*volume_photos(self.contexte.donnees / settings.NOM_DOSSIER_PHOTOS)))
         self.afficher_etat()
 
     def afficher_etat(self) -> None:

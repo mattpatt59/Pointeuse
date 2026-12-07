@@ -87,6 +87,7 @@ FORMATS_PHOTO = {"jpg": "JPEG", "png": "PNG", "gif": "GIF", "webp": "WebP"}
 FORMAT_PHOTO_COLLEE = "png"              # image collée (Ctrl+V) : sans perte, texte net
 TAILLE_MINIATURE_PX = 72                 # fenêtre Suivi : côté des miniatures
 HAUTEUR_ZONE_PHOTOS_PX = 170             # fenêtre Suivi : hauteur de la zone Photos (défilement au-delà)
+OCTETS_PAR_MO = 1024 * 1024              # Configuration > Sauvegarde : taille du dossier photos/ en Mo
 DATE_PHOTO_A_ENREGISTRER = "à l'enregistrement"   # date d'une photo pas encore enregistrée
 
 # ─── Pointage ────────────────────────────────────────────────────────────────

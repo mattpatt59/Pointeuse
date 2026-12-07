@@ -172,6 +172,7 @@ Sauvegarde automatique possible : voir [multi_postes.md](multi_postes.md).
 | `pointeuse_config.toml` | Clients, projets, tâches, boutons rapides, réglages. Modifiable à la main. |
 | `pointeuse_journal.csv` | Événements du poste, gardés 90 jours. |
 | `pointeuse_suivi.jsonl` | Notes de suivi des projets (voir [suivi_projets.md](suivi_projets.md)). |
+| `pointeuse_photos.jsonl`, `photos/` | Photos des projets et leurs légendes (voir [suivi_projets.md](suivi_projets.md)). Ne pas renommer les images. |
 | `pointeuse_en_cours.json` | Sauvegarde de la ligne en cours. Ne pas modifier. |
 | `pointeuse.lock` | Empêche un deuxième lancement. Ne pas modifier. |
 

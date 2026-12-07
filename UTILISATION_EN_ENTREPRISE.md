@@ -34,6 +34,9 @@ Cette page n'est pas un conseil juridique.
 
 - les pointages : client, projet, tâche, description, heures de début et de fin ;
 - les notes de suivi des projets ;
+- les photos ajoutées au suivi, **telles quelles** : une photo de téléphone garde ses
+  métadonnées (EXIF), dont souvent la **position GPS** et le modèle de l'appareil. Les
+  captures d'écran peuvent montrer d'autres fenêtres ouvertes ;
 - si le journal est activé : démarrage et arrêt de la Pointeuse, veille, réveil,
   verrouillage et déverrouillage du poste. Le journal se désactive dans
   Configuration → Pause automatique (« Garder le journal des événements » à 0).

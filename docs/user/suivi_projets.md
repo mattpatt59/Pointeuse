@@ -27,7 +27,8 @@ terminés ou masqués** fait réapparaître ceux qui sont cachés.
 - **Travail en cours** : la note de la période choisie (aujourd'hui par défaut), avec
   **Statut** et **Priorité**, puis **Enregistrer**. Changer la date permet d'écrire la
   note d'un jour passé ;
-- **Historique** : période, temps pointé, statut, début de la note.
+- **Photos** : les photos du projet datées dans la période (voir plus bas) ;
+- **Historique** : période, temps pointé, nombre de photos (📷), statut, début de la note.
 
 ### Une note par période
 
@@ -55,6 +56,25 @@ Un projet terminé reste utilisable : taper son nom dans l'onglet Pointer permet
 pointer dessus. L'onglet Journée et la fenêtre de retour d'absence gardent tous les
 projets.
 
+### Photos
+
+Autant de photos que l'on veut par projet : surtout des captures d'écran, et quelques
+photos.
+
+- **Ajouter** : bouton **📷 Ajouter…**, glisser-déposer des fichiers sur la fenêtre, ou
+  **Ctrl+V** d'une image copiée (capture d'écran), y compris dans le texte de la note.
+- Formats : JPEG, PNG, GIF, WebP. Les photos iPhone (HEIC) sont refusées : les exporter
+  en JPEG.
+- Chaque photo a une **date et heure** (celle de l'enregistrement par défaut,
+  modifiable) et une **légende**. Elle s'affiche dans la période qui contient sa date,
+  indépendamment de la note.
+- Les photos s'enregistrent avec **Enregistrer**, comme la note. Clic sur une miniature :
+  ouverture avec le programme du système.
+- **✕** retire la photo : elle n'apparaît plus nulle part, mais le fichier reste dans
+  `data/photos/` (la Pointeuse ne supprime jamais une image).
+- L'original est gardé tel quel. Une photo de téléphone garde ses métadonnées, dont
+  souvent la position GPS.
+
 ---
 
 ## Dans le bilan
@@ -71,12 +91,17 @@ Alpha Industrie — Armoire ligne 2           Priorité -10      Statut : BLOQU�
   13/11/2026   2 h 10
 ```
 
-- Un projet apparaît s'il a du temps **ou** une note sur la période.
+- Un projet apparaît s'il a du temps, une note **ou** une photo sur la période.
+- Sous chaque projet, les **photos** de la période en miniatures, avec date, heure et
+  légende. Clic : la photo en grand (← → pour passer à la suivante, Échap pour fermer).
+  Une photo dont le fichier manque s'affiche « photo absente ».
 - Historique sur la **période du bilan**, ou **depuis le …** une date choisie.
 - Toujours **une ligne par jour**. En mode semaine, la note de la semaine s'affiche en
   tête de ses jours.
 - Les filtres clients du bilan s'appliquent.
-- **Imprimer** : un projet par page.
+- **Imprimer** : un projet par page, photos comprises.
+- Les photos ne s'affichent que dans le bilan ouvert depuis la Pointeuse (menu
+  **Bilan**) : le lecteur seul (« Lire un CSV ») ne connaît pas le dossier des images.
 
 Dans l'onglet **Temps**, le tableau Répartition montre aussi la priorité et le statut
 des projets qui ont une note.
@@ -90,8 +115,10 @@ Les notes des autres postes sont lues avec leurs pointages (voir
   affichées, chacune avec le nom de son poste.
 - Statut et priorité : ceux de la note la plus récente, tous postes confondus.
 - Une note identique lue deux fois n'est comptée qu'une fois.
+- Les photos des autres postes sont lues dans leur dossier (`<poste>/photos/`), sans
+  copie : le poste est indiqué sous chaque miniature.
 
-La fenêtre Suivi, elle, ne montre que les notes du PC sur lequel on est.
+La fenêtre Suivi, elle, ne montre que les notes et les photos du PC sur lequel on est.
 
 ---
 
@@ -115,3 +142,14 @@ Dans `data/`. Une ligne par note enregistrée, au format JSON. Chaque enregistre
 
 Une ligne abîmée par une modification à la main est ignorée, avec un avertissement, sans
 perdre les autres.
+
+## Les photos : `pointeuse_photos.jsonl` et `photos/`
+
+Dans `data/` aussi :
+
+- `photos/AAAA-MM/` : les images, un sous-dossier par mois d'ajout, nommées
+  `AAAAMMJJ-HHMMSS_<empreinte>.<ext>`. Ne pas les renommer : le nom est la référence de
+  la photo ;
+- `pointeuse_photos.jsonl` : une ligne par photo enregistrée ou modifiée (projet, date,
+  légende, retrait). Comme pour les notes, le fichier n'est jamais réécrit et la
+  dernière ligne d'une photo l'emporte.

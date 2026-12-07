@@ -59,7 +59,13 @@ Après chaque enregistrement (ligne pointée, config modifiée, note de suivi…
 fichiers sont recopiés dans le dossier de sauvegarde :
 
 `pointeuse.csv`, `pointeuse_config.toml`, `pointeuse_journal.csv`,
-`pointeuse_suivi.jsonl`.
+`pointeuse_suivi.jsonl`, `pointeuse_photos.jsonl`, et le dossier `photos/`.
+
+- **Photos** : seules les images nouvelles sont recopiées (une image ne change jamais), et
+  avant le journal des photos. Une image retirée dans la Pointeuse reste dans la
+  sauvegarde : rien n'y est jamais supprimé.
+- **Un dossier par PC** : le dossier de sauvegarde contient tout ce qu'il faut (pointages,
+  notes, photos). Il se zippe et se dézippe tel quel dans le dossier externe d'un autre PC.
 
 - **Le pointage n'est jamais bloqué**, même si le dossier est injoignable.
 - **Drive déconnecté, `Z:` absent** : une notification, une seule. L'info-bulle de
@@ -93,7 +99,8 @@ Menu de l'icône → **Bilan** lit :
 
 - les fichiers de `data/` de ce PC, sous le nom **« local »** ;
 - chaque sous-dossier de `dossier_externe`, sous **le nom du dossier** (`atelier`,
-  `portable`) : pointages et notes de suivi.
+  `portable`) : pointages, notes de suivi et photos (lues sur place dans
+  `<poste>/photos/`, sans copie).
 
 Le dossier qui porte le nom de ce poste (sa propre sauvegarde) n'est pas relu : c'est
 une copie de `data/`, peut-être en retard.

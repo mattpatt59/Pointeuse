@@ -65,11 +65,11 @@ def marquer_erreur(champ: QWidget, en_erreur: bool) -> None:
     champ.style().polish(champ)
 
 
-def ouvrir_fichier(parent: QWidget, chemin: Path) -> None:
-    """Ouvre un fichier ou un dossier avec le programme du système."""
+def ouvrir_fichier(parent: QWidget, chemin: Path, cree: str = "à la première tâche terminée") -> None:
+    """Ouvre un fichier ou un dossier avec le programme du système. cree : quand il apparaît."""
     if not chemin.exists():
         QMessageBox.information(parent, settings.NOM_APPLICATION,
-                                f"{chemin.name} n'existe pas encore (il est créé à la première tâche terminée).")
+                                f"{chemin.name} n'existe pas encore (il est créé {cree}).")
         return
     QDesktopServices.openUrl(QUrl.fromLocalFile(str(chemin)))
 

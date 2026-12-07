@@ -177,6 +177,21 @@ def photos_par_jour(photos: list[Photo], client: str, projet: str) -> dict[date,
 
 # ─── Journal et dossier d'un poste ───────────────────────────────────────────
 
+def volume_photos(dossier: Path) -> tuple[int, int]:
+    """(nombre d'images, taille totale en octets) du dossier photos/, retirées comprises (le
+    fichier reste). Temporaires d'une écriture interrompue ignorés ; (0, 0) si illisible."""
+    nombre = 0
+    octets = 0
+    try:
+        for image in dossier.rglob("*"):
+            if image.is_file() and not image.name.endswith(settings.SUFFIXE_COPIE_TEMPORAIRE):
+                nombre += 1
+                octets += image.stat().st_size
+    except OSError:
+        return 0, 0
+    return nombre, octets
+
+
 class JournalPhotos:
     """pointeuse_photos.jsonl et dossier photos/ d'un poste (dans data/)."""
 

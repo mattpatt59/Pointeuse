@@ -420,7 +420,19 @@ def test_sauvegarde_enregistree_et_postes(fenetre, moteur, tmp_path):
 def test_page_fichiers(fenetre, data):
     assert fenetre.fichiers.chemin_donnees.text() == str(data)
     assert set(fenetre.fichiers.boutons) == {"dossier", settings.NOM_FICHIER_CSV, settings.NOM_FICHIER_CONFIG,
-                                             settings.NOM_FICHIER_EVENEMENTS, settings.NOM_FICHIER_SUIVI}
+                                             settings.NOM_FICHIER_EVENEMENTS, settings.NOM_FICHIER_SUIVI,
+                                             settings.NOM_FICHIER_PHOTOS, settings.NOM_DOSSIER_PHOTOS}
+
+
+def test_sauvegarde_nombre_et_taille_des_photos(fenetre, data):
+    assert fenetre.sauvegarde.photos.text() == "Photos : aucune pour l'instant."
+    dossier = data / settings.NOM_DOSSIER_PHOTOS / "2026-12"
+    dossier.mkdir(parents=True)
+    (dossier / "a.png").write_bytes(b"x" * 1024 * 1024)
+    (dossier / "b.jpg").write_bytes(b"x" * 512 * 1024)
+    (dossier / ("c.png" + settings.SUFFIXE_COPIE_TEMPORAIRE)).write_bytes(b"x" * 4096)   # ignoré
+    fenetre.sauvegarde.charger()
+    assert fenetre.sauvegarde.photos.text() == "Photos : 2 image(s), 1,5 Mo (seules les nouvelles sont recopiées)."
 
 
 def test_page_a_propos(fenetre):

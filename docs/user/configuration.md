@@ -29,7 +29,7 @@ ses commentaires sont conservés.
 | **Pause automatique** | Fréquence de sauvegarde, détection de veille, absence longue, durée du journal (0 = pas de journal) |
 | **Suivi** | Une note par jour ou par semaine ; rappel au Stop (voir [suivi_projets.md](suivi_projets.md)) |
 | **Sauvegarde et plusieurs PC** | Dossier de sauvegarde, dossier externe, état de la sauvegarde, « Sauvegarder maintenant » (voir [multi_postes.md](multi_postes.md)) |
-| **Fichiers** | Le dossier `data/` et chaque fichier, avec un bouton pour les ouvrir |
+| **Fichiers** | Le dossier `data/` et chaque fichier (dont `pointeuse_photos.jsonl` et le dossier `photos/`), avec un bouton pour les ouvrir |
 | **À propos** | Version, code source, licences, conditions d'utilisation en entreprise |
 
 ---
@@ -66,6 +66,7 @@ ses commentaires sont conservés.
   lui-même (il doit en être un sous-dossier).
 - Le nom du dossier de sauvegarde est le nom du poste ; la page l'affiche, ainsi que les
   PC trouvés dans le dossier externe.
+- Pour information : nombre de photos et taille du dossier `photos/`.
 
 ---
 

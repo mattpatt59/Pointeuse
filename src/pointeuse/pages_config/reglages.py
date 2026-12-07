@@ -202,11 +202,15 @@ class PageFichiers(PageConfig):
     titre = "Fichiers"
     icone = "🗎"
 
-    FICHIERS = (
-        ("Pointages", settings.NOM_FICHIER_CSV),
-        ("Configuration", settings.NOM_FICHIER_CONFIG),
-        ("Journal du poste", settings.NOM_FICHIER_EVENEMENTS),
-        ("Suivi des projets", settings.NOM_FICHIER_SUIVI),
+    PREMIERE_TACHE = "à la première tâche terminée"
+    PREMIERE_PHOTO = "au premier ajout de photo"
+    FICHIERS = (   # (libellé, nom dans data/, quand il est créé : message s'il manque)
+        ("Pointages", settings.NOM_FICHIER_CSV, PREMIERE_TACHE),
+        ("Configuration", settings.NOM_FICHIER_CONFIG, PREMIERE_TACHE),
+        ("Journal du poste", settings.NOM_FICHIER_EVENEMENTS, PREMIERE_TACHE),
+        ("Suivi des projets", settings.NOM_FICHIER_SUIVI, PREMIERE_TACHE),
+        ("Photos des projets", settings.NOM_FICHIER_PHOTOS, PREMIERE_PHOTO),
+        ("Dossier des photos", settings.NOM_DOSSIER_PHOTOS, PREMIERE_PHOTO),
     )
 
     def __init__(self, contexte, parent=None):
@@ -221,12 +225,15 @@ class PageFichiers(PageConfig):
         grille.addWidget(QLabel("Dossier des données"), 0, 0)
         grille.addWidget(self.chemin_donnees, 0, 1)
         grille.addWidget(bouton, 0, 2)
-        for rang, (libelle, nom) in enumerate(self.FICHIERS, start=1):
+        for rang, (libelle, nom, cree) in enumerate(self.FICHIERS, start=1):
             bouton = QPushButton("Ouvrir")
-            bouton.clicked.connect(lambda _=False, n=nom: ouvrir_fichier(self, self.contexte.donnees / n))
+            bouton.clicked.connect(lambda _=False, n=nom, c=cree: ouvrir_fichier(self, self.contexte.donnees / n, c))
             self.boutons[nom] = bouton
+            affiche = nom
+            if nom == settings.NOM_DOSSIER_PHOTOS:
+                affiche = nom + "/"
             grille.addWidget(QLabel(libelle), rang, 0)
-            grille.addWidget(QLabel(f"<code>{nom}</code>"), rang, 1)
+            grille.addWidget(QLabel(f"<code>{affiche}</code>"), rang, 1)
             grille.addWidget(bouton, rang, 2)
         grille.setColumnStretch(1, 1)
 
