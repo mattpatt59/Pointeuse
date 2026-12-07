@@ -2,7 +2,7 @@
 
 **Date demande :** 2026-12-07
 **Date création :** 2026-12-07
-**Statut :** PARTIELLEMENT IMPLÉMENTÉ
+**Statut :** IMPLÉMENTÉ
 
 ---
 

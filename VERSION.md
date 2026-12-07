@@ -2,6 +2,8 @@
 
 ## [Non publié]
 
+## [1.2.0] - 2026-12-07
+
 ### Ajouté
 - Configuration, écriture depuis l'appli (préparation de la fenêtre « Configuration ») : lot de modifications `Config.modifications()` (une seule écriture, résultat vérifié, rien d'écrit en cas d'erreur), réglages `[suivi]` et `[donnees]`, masquer / ré-afficher, renommer, supprimer un client ou un projet, tâches d'un projet et tâches communes, boutons rapides. Commentaires et mise en forme du fichier conservés (CDC configuration.md étape 1)
 - Fenêtre « Configuration » (menu de l'icône → Configuration…, bouton ⚙ de l'en-tête du panneau) : pages Général, Clients et projets, Tâches communes, Boutons rapides (avec aperçu), Pause automatique, Suivi, Sauvegarde et plusieurs PC, Fichiers, À propos. OK / Appliquer / Annuler, page modifiée marquée ●, rien d'écrit si une valeur est refusée ; un client ou un projet déjà pointé ne se renomme ni ne se supprime (Masquer) ; ⚡ créer un bouton rapide depuis un projet ; fichier modifié à la main pendant la saisie : Recharger / Écraser / Annuler ; config illisible : lecture seule (CDC configuration.md étapes 2 à 8)

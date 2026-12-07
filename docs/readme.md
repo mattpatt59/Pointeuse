@@ -72,8 +72,9 @@ python3 -m venv .venv
 - [x] Suivi des projets : statut, priorité, notes par jour ou semaine (`suivi.py`, `fenetre_suivi.py`, `lecteur/suivi.js`, CDC `suivi_projets.md`, ADR 004)
 - [x] Plusieurs PC : données dans `data/`, sauvegarde automatique, bilan sur les sauvegardes des autres PC (`copie_externe.py`, CDC `multi_postes.md`, ADR 005)
 - [x] Version 1.1.0 (2026-11-20) : CDC `suivi_projets.md` et `multi_postes.md` passés IMPLÉMENTÉ ; doc utilisateur `suivi_projets.md` et `multi_postes.md`
-- [ ] Photos des projets : ajout (fichier, glisser-déposer, Ctrl+V), date et légende modifiables, sauvegarde incrémentale, galerie et visionneuse dans le bilan — étapes 1 à 5 codées, à valider sur poste réel (`photos.py`, `zone_photos.py`, `lecteur/photos.js`, CDC `suivi_photos.md`, ADR 006)
-- [ ] Fenêtre « Configuration » : tous les réglages par page, À propos déplacé, conditions d'utilisation en entreprise — étapes 1 à 9 codées, à valider sur poste réel (CDC `configuration.md`, statut PARTIELLEMENT IMPLÉMENTÉ ; doc `docs/user/configuration.md`, page `UTILISATION_EN_ENTREPRISE.md`)
+- [x] Photos des projets : ajout (fichier, glisser-déposer, Ctrl+V), date et légende modifiables, sauvegarde incrémentale, galerie et visionneuse dans le bilan (`photos.py`, `zone_photos.py`, `lecteur/photos.js`, CDC `suivi_photos.md`, ADR 006)
+- [x] Fenêtre « Configuration » : tous les réglages par page, À propos déplacé, conditions d'utilisation en entreprise (CDC `configuration.md`, page `UTILISATION_EN_ENTREPRISE.md`)
+- [x] Version 1.2.0 (2026-12-07) : CDC `configuration.md` et `suivi_photos.md` passés IMPLÉMENTÉ (validés sur Linux) ; doc utilisateur `configuration.md`, `suivi_projets.md` (photos)
 
 ## Déploiement
 
