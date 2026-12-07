@@ -16,6 +16,7 @@ from pointeuse.config import Config, Raccourci  # noqa: E402
 from pointeuse.fenetre_config import ANNULER, ECRASER, RECHARGER, FenetreConfig  # noqa: E402
 from pointeuse.journal import Journal, Ligne  # noqa: E402
 from pointeuse.moteur import Moteur  # noqa: E402
+from pointeuse.panneau import bouton_raccourci  # noqa: E402
 from pointeuse.pages_config.base import Contexte  # noqa: E402
 from pointeuse.suivi import JournalSuivi, NoteSuivi  # noqa: E402
 
@@ -203,7 +204,11 @@ def test_boutons_rapides_ajout_et_apercu(fenetre, moteur):
     page.formulaire.tache.setCurrentText("câblage")
     assert page.nom.placeholderText() == f"{ALPHA} – Armoire ligne 2 – câblage"
     page.nom.setText("Câblage Alpha")
-    assert len(page._boutons_apercu) == 1 and page._boutons_apercu[0].text() == "Câblage Alpha"
+    assert len(page._boutons_apercu) == 1
+    # Texte coupé « … » selon la police du système (plus large sous Windows) : même coupe que le panneau.
+    assert page._boutons_apercu[0].text() == bouton_raccourci(Raccourci(nom="Câblage Alpha", client=ALPHA,
+                                                                         projet="Armoire ligne 2", tache="câblage")).text()
+    assert "Câblage Alpha".startswith(page._boutons_apercu[0].text().removesuffix("…"))
     assert page.compteur.text() == f"1 / {settings.NOMBRE_MAX_RACCOURCIS}"
     assert fenetre.enregistrer()
     assert moteur.config.raccourcis() == [Raccourci(client=ALPHA, projet="Armoire ligne 2", tache="câblage",
