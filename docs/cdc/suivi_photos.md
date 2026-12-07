@@ -222,7 +222,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
   l'historique.
 - [x] Step 3 — Sauvegarde : `pointeuse_photos.jsonl` dans `FICHIERS_COPIES`, copie
   incrémentale de `photos/` avant le journal, tests d'échec partiel.
-- [ ] Step 4 — Bilan : `lire_postes`, données version 4, miniatures par période,
+- [x] Step 4 — Bilan : `lire_postes`, données version 4, miniatures par période,
   visionneuse, photo absente, impression.
 - [ ] Step 5 — Configuration (pages Fichiers et Sauvegarde), `UTILISATION_EN_ENTREPRISE.md`
   (photos et GPS), doc utilisateur (`suivi_projets.md`, `multi_postes.md`),

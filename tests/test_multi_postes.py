@@ -272,15 +272,21 @@ def test_lire_postes(tmp_path):
     ecrire(externe / "atelier" / settings.NOM_FICHIER_CSV, CSV + "a\n")
     ecrire(externe / "atelier" / settings.NOM_FICHIER_SUIVI, "{}\n")
     ecrire(externe / "portable" / settings.NOM_FICHIER_SUIVI, "{}\n")       # suivi seul
+    ecrire(externe / "tablette" / settings.NOM_FICHIER_PHOTOS, "{}\n")      # photos seules
+    (externe / "tablette" / settings.NOM_DOSSIER_PHOTOS).mkdir()
     (externe / "vide").mkdir()                                              # ignoré
     ecrire(externe / "orphelin.csv", CSV)                                   # fichier : ignoré
 
     postes, note = lire_postes(externe, "bureau")
     assert note == ""
-    assert [p["poste"] for p in postes] == ["atelier", "portable"]
+    assert [p["poste"] for p in postes] == ["atelier", "portable", "tablette"]
     assert postes[0]["csv"] == {"nom": settings.NOM_FICHIER_CSV, "texte": CSV + "a\n"}
     assert postes[0]["suivi"]["texte"] == "{}\n"
+    assert postes[0]["photos"] is None
     assert postes[1]["csv"] is None
+    assert postes[2]["photos"] == {"nom": settings.NOM_FICHIER_PHOTOS, "texte": "{}\n"}
+    # Adresse file:// absolue du dossier photos/ du poste, terminée par « / » (ADR 006).
+    assert postes[2]["dossier_photos"] == (externe / "tablette" / settings.NOM_DOSSIER_PHOTOS).resolve().as_uri() + "/"
 
 
 def test_lire_postes_dossier_absent(tmp_path):
@@ -298,7 +304,7 @@ def test_preparer_bilan_avec_postes(tmp_path):
     preparer_bilan(csv, data, None, externe, "bureau")
     donnees = relire_donnees((data / settings.NOM_DOSSIER_BILAN / settings.NOM_FICHIER_DONNEES_BILAN)
                              .read_text(encoding="utf-8"))
-    assert donnees["version"] == 3
+    assert donnees["version"] == settings.VERSION_DONNEES_BILAN
     assert [p["poste"] for p in donnees["postes"]] == ["atelier"]
     assert donnees["note"] == ""
 
@@ -316,9 +322,13 @@ def test_entrees_donnees_locales_js():
     moteur = QJSEngine()
     suivi_js = (DOSSIER_LECTEUR / "suivi.js").read_text(encoding="utf-8")
     page_js = (DOSSIER_LECTEUR / "pointeuse.js").read_text(encoding="utf-8")
-    donnees = {"version": 3, "nom": "pointeuse.csv", "texte": "L", "suivi": {"nom": "s.jsonl", "texte": "S"},
-               "postes": [{"poste": "atelier", "csv": {"nom": "pointeuse.csv", "texte": "A"}, "suivi": None},
-                          {"poste": "portable", "csv": None, "suivi": {"nom": "s.jsonl", "texte": "P"}}],
+    donnees = {"version": settings.VERSION_DONNEES_BILAN, "nom": "pointeuse.csv", "texte": "L",
+               "suivi": {"nom": "s.jsonl", "texte": "S"},
+               "photos": {"nom": "p.jsonl", "texte": "F"}, "dossier_photos": "../photos/",
+               "postes": [{"poste": "atelier", "csv": {"nom": "pointeuse.csv", "texte": "A"}, "suivi": None,
+                           "photos": None, "dossier_photos": "file:///x/atelier/photos/"},
+                          {"poste": "portable", "csv": None, "suivi": {"nom": "s.jsonl", "texte": "P"},
+                           "photos": {"nom": "p.jsonl", "texte": "G"}, "dossier_photos": "file:///x/portable/photos/"}],
                "note": ""}
     source = (suivi_js + "\n" + extraire_fonction(page_js, "entreesDonneesLocales")
               + f"\nJSON.stringify([SUIVI.posteLocal, entreesDonneesLocales({json.dumps(donnees)})])")
@@ -328,6 +338,8 @@ def test_entrees_donnees_locales_js():
     assert poste_local == settings.POSTE_LOCAL
     assert [(e["poste"], e["texte"]) for e in entrees["csv"]] == [("local", "L"), ("atelier", "A")]
     assert [(e["poste"], e["texte"]) for e in entrees["suivi"]] == [("local", "S"), ("portable", "P")]
+    assert [(e["poste"], e["texte"], e["dossier"]) for e in entrees["photos"]] == [
+        ("local", "F", "../photos/"), ("portable", "G", "file:///x/portable/photos/")]
 
 
 # ─── Câblage dans l'application ──────────────────────────────────────────────

@@ -60,6 +60,13 @@ function photosLire(texte, poste) {
     return { photos: lu.elements, avertissements: lu.avertissements };
 }
 
+/** Ordre des codes de caractères (comme le tri de Python), pas l'ordre alphabétique de la langue. */
+function photosComparerTextes(a, b) {
+    if (a < b) return -1;
+    if (a > b) return 1;
+    return 0;
+}
+
 /**
  * Dernière ligne de chaque photo par (poste, fichier), sans les photos retirées, triées par
  * date de la photo puis par fichier. Listes de plusieurs postes : les concaténer avant.
@@ -72,7 +79,7 @@ function photosRetenues(photos) {
     }
     return [...dernieres.values()]
         .filter(p => !p.retiree)
-        .sort((a, b) => (a.datePhoto - b.datePhoto) || (a.fichier < b.fichier ? -1 : (a.fichier > b.fichier ? 1 : 0)));
+        .sort((a, b) => (a.datePhoto - b.datePhoto) || photosComparerTextes(a.fichier, b.fichier));
 }
 
 /** Photos retenues entre du et au (jours inclus), groupées par projet : Map clé projet → liste. */

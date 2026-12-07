@@ -74,6 +74,9 @@ let resultat = null;     // dernier calcul (pour l'export et l'info-bulle)
 let noteDonnees = '';    // dossier externe injoignable (bilan.py, ADR 005) : affiché dans « Fichiers lus »
 let suivis = [];         // pointeuse_suivi.jsonl lus : { nom, poste, notes, avertissements } (suivi.js, ADR 004)
 let suiviFusion = { notes: [], doublons: [] };   // journaux de tous les postes réunis (suiviFusionner)
+let photosLues = [];     // pointeuse_photos.jsonl lus : { nom, poste, photos, avertissements } (photos.js, ADR 006)
+let photosAffichees = [];  // photos de la vue Suivi, dans l'ordre de la page : visionneuse ← →
+let photoOuverte = -1;   // index dans photosAffichees de la photo en grand, -1 si fermée
 
 const reglages = {
     periode:      'mois',
@@ -290,7 +293,7 @@ function analyserCsv(texte) {
  * ajouter = false : ils remplacent les données ; true : ils s'ajoutent (« Ajouter un autre PC »).
  * Plusieurs fichiers : fusion, le PC principal l'emporte (fusion.js, CDC fusion.md).
  */
-function chargerTextes(entrees, ajouter, entreesSuivi) {
+function chargerTextes(entrees, ajouter, entreesSuivi, entreesPhotos) {
     const lus = [];
     for (const { nom, texte, poste } of entrees) {
         let res;
@@ -319,15 +322,23 @@ function chargerTextes(entrees, ajouter, entreesSuivi) {
         const nomPoste = poste || postes[i];
         return Object.assign({ nom, poste: nomPoste }, suiviLire(texte, nomPoste));
     });
-    if (lus.length === 0 && suivisLus.length === 0) return;
+    // Photos : seulement depuis la Pointeuse, qui connaît le dossier photos/ de chaque poste.
+    const photosLuesIci = (entreesPhotos || []).map(({ nom, texte, poste, dossier }) => {
+        const lu = photosLire(texte, poste);
+        for (const photo of lu.photos) photo.adresse = adressePhoto(dossier, photo.fichier);
+        return { nom, poste, photos: lu.photos, avertissements: lu.avertissements };
+    });
+    if (lus.length === 0 && suivisLus.length === 0 && photosLuesIci.length === 0) return;
 
     if (ajouter) {
         fichiers = fichiers.concat(lus);
         suivis = suivis.concat(suivisLus);
+        photosLues = photosLues.concat(photosLuesIci);
     } else {
         fichiers = lus;
         principal = 0;   // ouvert depuis la Pointeuse : son CSV est chargé en premier
         suivis = suivisLus;
+        photosLues = photosLuesIci;
         noteDonnees = '';
     }
     fusionnerFichiersCharges();
@@ -369,9 +380,15 @@ function fusionnerFichiersCharges() {
 
 function lireFichiers(liste, ajouter) {
     const tous = Array.from(liste);
-    const jsonl = tous.filter(f => /\.jsonl$/i.test(f.name));
+    const journauxPhotos = tous.filter(f => PHOTOS.nomFichier.test(f.name));
+    if (journauxPhotos.length > 0) {
+        toast('Photos : visibles seulement dans le bilan ouvert depuis la Pointeuse (menu « Bilan »). '
+              + journauxPhotos.map(f => f.name).join(', ') + ' ignoré.');
+    }
+    const jsonl = tous.filter(f => /\.jsonl$/i.test(f.name) && !journauxPhotos.includes(f));
     const csv = tous.filter(f => !jsonl.includes(f) && (/\.(csv|txt)$/i.test(f.name) || f.type === 'text/csv'));
     if (csv.length === 0 && jsonl.length === 0) {
+        if (journauxPhotos.length > 0) return;
         toast('Choisissez un fichier .csv (pointeuse.csv), et si besoin pointeuse_suivi.jsonl.', true);
         return;
     }
@@ -386,13 +403,28 @@ function notesSuivi() {
     return suiviFusion.notes;
 }
 
-function avecDonnees() {
-    return pointages.length > 0 || suivis.length > 0;
+/** Adresse d'une image : dossier photos/ du poste + chemin relatif (déjà validé, ADR 006). */
+function adressePhoto(dossier, fichier) {
+    return String(dossier || '') + fichier.split('/').map(encodeURIComponent).join('/');
 }
 
-/** Vue affichée : « suivi » seulement s'il y a des notes à montrer, toujours s'il n'y a qu'elles. */
+/** Photos retenues de tous les postes (dernière ligne par photo, retirées écartées). */
+function toutesPhotos() {
+    return photosRetenues(photosLues.flatMap(f => f.photos));
+}
+
+/** Notes ou photos : la vue « Suivi des projets » a quelque chose à montrer. */
+function avecSuivi() {
+    return suivis.length > 0 || photosLues.length > 0;
+}
+
+function avecDonnees() {
+    return pointages.length > 0 || avecSuivi();
+}
+
+/** Vue affichée : « suivi » seulement s'il y a des notes ou photos à montrer, toujours s'il n'y a qu'elles. */
 function vueEffective() {
-    if (suivis.length === 0) return 'temps';
+    if (!avecSuivi()) return 'temps';
     if (pointages.length === 0) return 'suivi';
     return reglages.vue;
 }
@@ -441,6 +473,7 @@ function bornesFichier() {
         const jours = suiviJoursDePeriode(n.periode);
         etendre(jours.debut, jourDe(n.horodatage));
     }
+    for (const photo of toutesPhotos()) etendre(jourDe(photo.datePhoto), jourDe(photo.datePhoto));
     if (du === null) {
         const auj = jourDe(new Date());
         return { du: auj, au: auj };
@@ -952,6 +985,7 @@ function calculerSuivi(r) {
     const blocs = suiviBilan(notesSuivi(), pointages, du, au, {
         clientPause: CFG.clientPause,
         garder: client => !masques.has(client),
+        photos: toutesPhotos(),
     });
     return { du, au, blocs };
 }
@@ -971,7 +1005,7 @@ function htmlSuiviCourt(bloc) {
 
 /** Onglets « Temps | Suivi des projets » en tête du bilan, quand les deux vues ont des données. */
 function htmlOngletsVue() {
-    if (suivis.length === 0 || pointages.length === 0) return '';
+    if (!avecSuivi() || pointages.length === 0) return '';
     const vue = vueEffective();
     const onglet = (valeur, libelle) => {
         let classe = 'onglet';
@@ -1004,8 +1038,13 @@ function texteNote(texte) {
 }
 
 /** Notes d'une période : une seule en général, une par poste si deux postes ont écrit. */
+/** Plusieurs postes ont écrit des notes ou ajouté des photos : le poste est indiqué. */
+function plusieursPostesSuivi() {
+    return new Set(suivis.map(f => f.poste).concat(photosLues.map(f => f.poste))).size > 1;
+}
+
 function htmlNotes(notes) {
-    const plusieursPostes = new Set(suivis.map(f => f.poste)).size > 1;
+    const plusieursPostes = plusieursPostesSuivi();
     return notes.map(n => {
         let poste = '';
         if (plusieursPostes) poste = `<b class="note__poste">${esc(n.poste)}</b> `;
@@ -1034,7 +1073,8 @@ function htmlBlocSuivi(bloc) {
         etat = `<p class="suivi-etat"><b>Statut en cours (${esc(libellePeriodeSuivi(bloc.etat.periode))}) :</b>
             ${badgeStatut(bloc.statut)} <span class="note__texte">${texteNote(bloc.etat.texte)}</span></p>`;
     }
-    let lignes = '<p class="cfg-note">Ni temps ni note sur la plage.</p>';
+    let lignes = '';
+    if (bloc.lignes.length === 0 && bloc.photos.length === 0) lignes = '<p class="cfg-note">Ni temps ni note sur la plage.</p>';
     if (bloc.lignes.length > 0) {
         lignes = `<div class="table-defile"><table class="table suivi-table">
             <thead><tr><th>Date</th><th class="nb">Temps</th><th>Note</th></tr></thead>
@@ -1049,7 +1089,71 @@ function htmlBlocSuivi(bloc) {
         </div>
         ${etat}
         ${lignes}
+        ${htmlGalerie(bloc.photos)}
     </section>`;
+}
+
+/** Texte sous une miniature : date, heure, poste (plusieurs postes), légende. */
+function htmlLegendePhoto(photo) {
+    let poste = '';
+    if (plusieursPostesSuivi()) poste = ` · <b class="note__poste">${esc(photo.poste)}</b>`;
+    let legende = '';
+    if (photo.legende) legende = `<span class="photo__legende">${esc(photo.legende)}</span>`;
+    return `<span class="photo__date">${photosLibelleDate(photo.datePhoto)}${poste}</span>${legende}`;
+}
+
+/** Miniatures du projet sur la plage (CDC suivi_photos.md). Clic : visionneuse. */
+function htmlGalerie(photos) {
+    if (photos.length === 0) return '';
+    const figures = photos.map(photo => {
+        const index = photosAffichees.push(photo) - 1;
+        return `<figure class="photo">
+            <button type="button" class="photo__cadre" data-photo="${index}" title="Voir en grand">
+                <img src="${esc(photo.adresse)}" alt="${esc(photo.legende)}" loading="lazy">
+                <span class="photo__absente">photo absente</span>
+            </button>
+            <figcaption>${htmlLegendePhoto(photo)}</figcaption>
+        </figure>`;
+    }).join('');
+    return `<div class="galerie"><h4 class="galerie__titre">Photos (${photos.length})</h4>
+        <div class="galerie__liste">${figures}</div></div>`;
+}
+
+/* Visionneuse : la photo en grand, ← → pour passer, Échap ou clic hors de l'image pour fermer. */
+function ouvrirPhoto(index) {
+    if (photosAffichees.length === 0) return;
+    photoOuverte = (index + photosAffichees.length) % photosAffichees.length;
+    const photo = photosAffichees[photoOuverte];
+    let visionneuse = $('#visionneuse');
+    if (!visionneuse) {
+        visionneuse = document.createElement('div');
+        visionneuse.id = 'visionneuse';
+        visionneuse.className = 'visionneuse sans-impression';
+        visionneuse.setAttribute('role', 'dialog');
+        visionneuse.setAttribute('aria-modal', 'true');
+        document.body.appendChild(visionneuse);
+    }
+    let navigation = '';
+    if (photosAffichees.length > 1) {
+        navigation = `<button type="button" class="visionneuse__nav visionneuse__nav--prec" data-visionneuse="precedente" title="Précédente (←)">‹</button>
+            <button type="button" class="visionneuse__nav visionneuse__nav--suiv" data-visionneuse="suivante" title="Suivante (→)">›</button>`;
+    }
+    visionneuse.innerHTML = `
+        <figure class="visionneuse__photo">
+            <img src="${esc(photo.adresse)}" alt="${esc(photo.legende)}">
+            <span class="photo__absente">photo absente</span>
+            <figcaption>${nomOuVide(photo.client, 'sans client')} — ${nomOuVide(photo.projet, 'sans projet')} ·
+                ${htmlLegendePhoto(photo)} <span class="visionneuse__rang">${photoOuverte + 1} / ${photosAffichees.length}</span></figcaption>
+        </figure>
+        ${navigation}
+        <button type="button" class="visionneuse__fermer" data-visionneuse="fermer" title="Fermer (Échap)">✕</button>`;
+    visionneuse.hidden = false;
+}
+
+function fermerPhoto() {
+    photoOuverte = -1;
+    const visionneuse = $('#visionneuse');
+    if (visionneuse) visionneuse.hidden = true;
 }
 
 function renderSuivi(r) {
@@ -1058,9 +1162,10 @@ function renderSuivi(r) {
     if (s.du.getTime() === s.au.getTime()) titre = 'Suivi des projets du ' + texteJour(s.du);
     let filtreActif = '';
     if (masques.size > 0) filtreActif = ' · filtres actifs';
+    photosAffichees = [];
     let corps = s.blocs.map(htmlBlocSuivi).join('');
     if (s.blocs.length === 0) {
-        corps = '<div class="carte"><p class="cfg-note">Aucun projet avec du temps ou une note sur cette plage.</p></div>';
+        corps = '<div class="carte"><p class="cfg-note">Aucun projet avec du temps, une note ou une photo sur cette plage.</p></div>';
     }
     $('#bilan').innerHTML = `
         ${htmlOngletsVue()}
@@ -1171,6 +1276,10 @@ function htmlFichiersLus() {
         // Lignes abîmées : mêmes messages que la Pointeuse (fenêtre « Suivi »).
         return `<div class="fichier"><b>${esc(f.nom)}</b> — poste « ${esc(f.poste)} » — ` +
             `${f.notes.length} note(s) de suivi${doublons}${listeErreurs(f.avertissements)}</div>`;
+    }).join('') + photosLues.map(f => {
+        const nombre = photosRetenues(f.photos).length;
+        return `<div class="fichier"><b>${esc(f.nom)}</b> — poste « ${esc(f.poste)} » — ` +
+            `${nombre} photo(s)${listeErreurs(f.avertissements)}</div>`;
     }).join('');
 }
 
@@ -1475,6 +1584,7 @@ function surAction(action) {
         fusion = null;
         suivis = [];
         suiviFusion = { notes: [], doublons: [] };
+        photosLues = [];
         masques.clear();
         recherche = '';
         toutAfficher();
@@ -1483,6 +1593,19 @@ function surAction(action) {
 
 function brancher() {
     document.addEventListener('click', ev => {
+        const miniature = ev.target.closest('[data-photo]');
+        if (miniature) {
+            ouvrirPhoto(Number(miniature.dataset.photo));
+            return;
+        }
+        const visionneuse = ev.target.closest('#visionneuse');
+        if (visionneuse) {
+            const commande = ev.target.closest('[data-visionneuse]');
+            if (commande && commande.dataset.visionneuse === 'precedente') ouvrirPhoto(photoOuverte - 1);
+            else if (commande && commande.dataset.visionneuse === 'suivante') ouvrirPhoto(photoOuverte + 1);
+            else if (commande || !ev.target.closest('img')) fermerPhoto();
+            return;
+        }
         const bouton = ev.target.closest('[data-action]');
         if (bouton) {
             surAction(bouton.dataset.action);
@@ -1550,6 +1673,28 @@ function brancher() {
 
     $('#btn-exporter').addEventListener('click', exporter);
 
+    document.addEventListener('keydown', ev => {
+        if (photoOuverte < 0) return;
+        if (ev.key === 'Escape') fermerPhoto();
+        else if (ev.key === 'ArrowLeft') ouvrirPhoto(photoOuverte - 1);
+        else if (ev.key === 'ArrowRight') ouvrirPhoto(photoOuverte + 1);
+        else return;
+        ev.preventDefault();
+    });
+
+    // Miniatures en « loading=lazy » : toutes chargées avant l'impression (bilan imprimé avec ses photos).
+    window.addEventListener('beforeprint', () => {
+        for (const image of document.querySelectorAll('img[loading="lazy"]')) image.loading = 'eager';
+    });
+
+    // Image introuvable (fichier supprimé, zip incomplet) : cadre gris « photo absente », sans erreur.
+    // « error » ne remonte pas : écouté en phase de capture.
+    document.addEventListener('error', ev => {
+        if (ev.target.tagName !== 'IMG') return;
+        const cadre = ev.target.closest('.photo__cadre, .visionneuse__photo');
+        if (cadre) cadre.classList.add('photo--absente');
+    }, true);
+
     // Glisser-déposer sur toute la page
     let profondeur = 0;
     const avecFichiers = ev => ev.dataTransfer && Array.from(ev.dataTransfer.types).includes('Files');
@@ -1590,36 +1735,47 @@ brancher();
 toutAfficher();
 
 /* Ouverture depuis la Pointeuse (menu « Bilan ») : la page locale charge d'abord
-   pointeuse_donnees_tmp.js, qui définit window.POINTEUSE_CSV = { version, nom, texte, suivi, postes, note }
-   (suivi : { nom, texte } du pointeuse_suivi.jsonl, ou null ; postes : [{ poste, csv, suivi }] des autres
-   PC lus dans le dossier externe, csv et suivi valant { nom, texte } ou null ; note : texte à signaler).
-   Ce poste s'appelle « local » et reste le PC principal (ADR 005). */
-const DONNEES_LOCALES_VERSION = 3;
+   pointeuse_donnees_tmp.js, qui définit window.POINTEUSE_CSV =
+   { version, nom, texte, suivi, photos, dossier_photos, postes, note }
+   (suivi, photos : { nom, texte } du pointeuse_suivi.jsonl / pointeuse_photos.jsonl, ou null ;
+   dossier_photos : adresse du dossier photos/ ; postes : [{ poste, csv, suivi, photos, dossier_photos }]
+   des autres PC lus dans le dossier externe, csv, suivi et photos valant { nom, texte } ou null ;
+   note : texte à signaler). Ce poste s'appelle « local » et reste le PC principal (ADR 005, ADR 006). */
+const DONNEES_LOCALES_VERSION = 4;
 
-/** { csv, suivi } : entrées de chargerTextes pour les données transmises par la Pointeuse. */
+/** { csv, suivi, photos } : entrées de chargerTextes pour les données transmises par la Pointeuse. */
 function entreesDonneesLocales(donnees) {
     const csv = [{ nom: String(donnees.nom || 'pointeuse.csv'), texte: donnees.texte, poste: SUIVI.posteLocal }];
     const suivi = [];
+    const photos = [];
     const ajouterSuivi = (fichier, poste) => {
         if (fichier && typeof fichier.texte === 'string') {
             suivi.push({ nom: String(fichier.nom || 'pointeuse_suivi.jsonl'), texte: fichier.texte, poste });
         }
     };
+    const ajouterPhotos = (fichier, poste, dossier) => {
+        if (fichier && typeof fichier.texte === 'string') {
+            photos.push({ nom: String(fichier.nom || 'pointeuse_photos.jsonl'), texte: fichier.texte, poste,
+                          dossier: String(dossier || '') });
+        }
+    };
     ajouterSuivi(donnees.suivi, SUIVI.posteLocal);
+    ajouterPhotos(donnees.photos, SUIVI.posteLocal, donnees.dossier_photos);
     for (const autre of donnees.postes || []) {
         const poste = String(autre.poste);
         if (autre.csv && typeof autre.csv.texte === 'string') {
             csv.push({ nom: String(autre.csv.nom || 'pointeuse.csv'), texte: autre.csv.texte, poste });
         }
         ajouterSuivi(autre.suivi, poste);
+        ajouterPhotos(autre.photos, poste, autre.dossier_photos);
     }
-    return { csv, suivi };
+    return { csv, suivi, photos };
 }
 
 const donneesLocales = window.POINTEUSE_CSV;
 if (donneesLocales && donneesLocales.version === DONNEES_LOCALES_VERSION && typeof donneesLocales.texte === 'string') {
     const entrees = entreesDonneesLocales(donneesLocales);
-    chargerTextes(entrees.csv, false, entrees.suivi);
+    chargerTextes(entrees.csv, false, entrees.suivi, entrees.photos);
     if (donneesLocales.note) {
         noteDonnees = String(donneesLocales.note);
         toutAfficher();

@@ -70,3 +70,13 @@ def test_par_projet_dans_la_periode(moteur_js):
 ])
 def test_chemin_valide(moteur_js, fichier, attendu):
     assert evaluer(moteur_js, f"JSON.stringify(photosCheminValide({json.dumps(fichier)}))") is attendu
+
+
+def test_suivi_bilan_avec_photos(moteur_js):
+    """Un projet qui n'a que des photos sur la plage a son bloc ; hors plage ou filtré : rien."""
+    lu = lire_exemple(moteur_js, """
+        const blocs = suiviBilan([], [], new Date(2026, 11, 7), new Date(2026, 11, 8), {
+            photos: photosRetenues(r.photos), garder: client => client !== 'Beta Services' });
+        return JSON.stringify(blocs.map(b => [b.projet, b.minutes, b.lignes.length, b.photos.map(p => p.legende)]));""")
+    # Photo du 06/12 : hors plage ; Banc de test : client filtré.
+    assert lu == [["Armoire ligne 2", 0, 0, ["Capture du synoptique"]]]

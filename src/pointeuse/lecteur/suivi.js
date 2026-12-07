@@ -325,11 +325,13 @@ function suiviComparerNoms(a, b) {
  *   notes     : toutes les notes lues (tous postes)
  *   pointages : [{ debut, fin, client, projet }] (pauses comprises : elles sont écartées)
  *   du, au    : jours inclus de la plage
- *   options   : { clientPause, garder(client, projet) → bool (filtres de la page) }
- * Un projet apparaît s'il a du temps ou une note sur la plage. Pour chacun :
+ *   options   : { clientPause, garder(client, projet) → bool (filtres de la page),
+ *                 photos : [{ client, projet, datePhoto, … }] déjà retenues (photosRetenues, ADR 006) }
+ * Un projet apparaît s'il a du temps, une note ou une photo sur la plage. Pour chacun :
  *   { client, projet, statut, priorite, etat (note la plus récente à la fin de la plage),
  *     minutes, lignes: [{ type: 'semaine', periode, debut, fin, minutes, notes }
- *                       | { type: 'jour', jour, minutes, notes }] }
+ *                       | { type: 'jour', jour, minutes, notes }],
+ *     photos (de la plage, dans l'ordre reçu) }
  * Lignes du plus récent au plus ancien : une par jour (temps ou note), la note d'une
  * semaine en tête de sa semaine, quel que soit le réglage de période de la Pointeuse.
  */
@@ -341,7 +343,7 @@ function suiviBilan(notes, pointages, du, au, options) {
     const projet = (client, nom) => {
         const cle = suiviCleProjet(client, nom);
         if (!projets.has(cle)) {
-            projets.set(cle, { client, projet: nom, minutes: 0, jours: new Map(), periodes: new Map(), dernierPointage: null });
+            projets.set(cle, { client, projet: nom, minutes: 0, jours: new Map(), periodes: new Map(), photos: [] });
         }
         return projets.get(cle);
     };
@@ -372,6 +374,11 @@ function suiviBilan(notes, pointages, du, au, options) {
         bloc.periodes.get(n.periode).push(n);
     }
 
+    for (const photo of opts.photos || []) {
+        if (photo.datePhoto < du || photo.datePhoto >= finPlage || !garder(photo.client, photo.projet)) continue;
+        projet(photo.client, photo.projet).photos.push(photo);
+    }
+
     const etats = suiviEtatsActuels(notes, finPlage);
     const resultat = [];
     for (const [cle, bloc] of projets) {
@@ -386,6 +393,7 @@ function suiviBilan(notes, pointages, du, au, options) {
             priorite,
             minutes: bloc.minutes,
             lignes: suiviLignes(bloc, du, au),
+            photos: bloc.photos,
         });
     }
     return resultat.sort((a, b) => (a.priorite - b.priorite)

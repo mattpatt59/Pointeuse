@@ -289,7 +289,7 @@ class Application:
                 externe = self.copie.dossier_externe()
                 poste = self.copie.poste()
             page = preparer_bilan(chemin_csv, chemin_csv.parent, self.suivi.journal_suivi.chemin,
-                                  externe, poste)
+                                  externe, poste, self.suivi.journal_photos.chemin)
         except CsvAbsent:
             QMessageBox.information(None, settings.NOM_APPLICATION,
                                     f"{chemin_csv.name} n'existe pas encore (il est créé à la première tâche terminée).")

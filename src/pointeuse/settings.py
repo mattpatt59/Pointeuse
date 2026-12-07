@@ -129,7 +129,7 @@ HAUTEUR_LOGO_A_PROPOS_PX = 56
 NOM_DOSSIER_BILAN = "bilan"
 NOM_FICHIER_DONNEES_BILAN = "pointeuse_donnees_tmp.js"
 MARQUEUR_DONNEES_BILAN = "<!-- POINTEUSE:DONNEES -->"
-VERSION_DONNEES_BILAN = 3   # 2 : + suivi des projets (ADR 004) ; 3 : + postes du dossier externe (ADR 005) ; = DONNEES_LOCALES_VERSION dans lecteur/pointeuse.js
+VERSION_DONNEES_BILAN = 4   # 2 : + suivi des projets (ADR 004) ; 3 : + postes du dossier externe (ADR 005) ; 4 : + photos (ADR 006) ; = DONNEES_LOCALES_VERSION dans lecteur/pointeuse.js
 NOM_FICHIER_AUTOSTART = "pointeuse.desktop"   # Linux : ~/.config/autostart/
 NOM_FICHIER_VERROU = "pointeuse.lock"   # empêche de lancer deux fois l'appli sur les mêmes fichiers
 # Linux : le thème Qt « gtk3 » (choisi par défaut sous GNOME) fait planter l'appli sur Ubuntu 24.04

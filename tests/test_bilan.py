@@ -37,7 +37,7 @@ def test_script_donnees_echappe_tout():
     assert " " not in script   # fichier .js séparé : « </script> » y est sans effet
     assert relire_donnees(script) == {"version": settings.VERSION_DONNEES_BILAN,
                                       "nom": "pointeuse.csv", "texte": texte, "suivi": None,
-                                      "postes": [], "note": ""}
+                                      "photos": None, "dossier_photos": "", "postes": [], "note": ""}
     script = script_donnees("pointeuse.csv", "", (settings.NOM_FICHIER_SUIVI, texte))
     assert relire_donnees(script)["suivi"] == {"nom": settings.NOM_FICHIER_SUIVI, "texte": texte}
 
@@ -54,11 +54,11 @@ def test_preparer_bilan(tmp_path):
     assert page == dossier / "index.html"
     html = page.read_text(encoding="utf-8")
     assert settings.MARQUEUR_DONNEES_BILAN not in html
-    # Ordre : données, puis suivi.js, puis pointeuse.js.
+    # Ordre : données, puis suivi.js, photos.js (qui l'utilise), puis pointeuse.js.
     assert (html.index(f'<script src="{settings.NOM_FICHIER_DONNEES_BILAN}?v=') < html.index('<script src="suivi.js?v=')
-            < html.index('<script src="pointeuse.js?v='))
+            < html.index('<script src="photos.js?v=') < html.index('<script src="pointeuse.js?v='))
     assert 'href="pointeuse.css?v=' in html
-    for nom in ("pointeuse.css", "fusion.js", "suivi.js", "pointeuse.js", "logo.png"):
+    for nom in ("pointeuse.css", "fusion.js", "suivi.js", "photos.js", "pointeuse.js", "logo.png"):
         assert (dossier / nom).exists()
     donnees = relire_donnees((dossier / settings.NOM_FICHIER_DONNEES_BILAN).read_text(encoding="utf-8"))
     assert donnees["texte"] == contenu   # BOM retiré
@@ -95,3 +95,25 @@ def test_preparer_bilan_avec_suivi(tmp_path):
     script = (tmp_path / settings.NOM_DOSSIER_BILAN / settings.NOM_FICHIER_DONNEES_BILAN).read_text(encoding="utf-8")
     assert relire_donnees(script)["suivi"] == {"nom": settings.NOM_FICHIER_SUIVI,
                                                "texte": '{"v": 1, "texte": "Câblage"}\n\ufffd\n'}
+
+
+def test_preparer_bilan_avec_photos(tmp_path):
+    """Journal transmis brut ; images non recopiées, lues sur place dans ../photos/ (ADR 006)."""
+    csv = tmp_path / "pointeuse.csv"
+    csv.write_text("date_in;date_out;client;projet;tache;description;duree_min\n", encoding="utf-8")
+    journal = tmp_path / settings.NOM_FICHIER_PHOTOS
+    chemin_script = tmp_path / settings.NOM_DOSSIER_BILAN / settings.NOM_FICHIER_DONNEES_BILAN
+
+    preparer_bilan(csv, tmp_path, chemin_photos=journal)   # pas encore de photo
+    donnees = relire_donnees(chemin_script.read_text(encoding="utf-8"))
+    assert donnees["photos"] is None
+    assert donnees["dossier_photos"] == ""
+
+    journal.write_text('{"v": 1}\n', encoding="utf-8")
+    (tmp_path / settings.NOM_DOSSIER_PHOTOS / "2026-12").mkdir(parents=True)
+    (tmp_path / settings.NOM_DOSSIER_PHOTOS / "2026-12" / "a.png").write_bytes(b"x")
+    preparer_bilan(csv, tmp_path, chemin_photos=journal)
+    donnees = relire_donnees(chemin_script.read_text(encoding="utf-8"))
+    assert donnees["photos"] == {"nom": settings.NOM_FICHIER_PHOTOS, "texte": '{"v": 1}\n'}
+    assert donnees["dossier_photos"] == f"../{settings.NOM_DOSSIER_PHOTOS}/"
+    assert not (tmp_path / settings.NOM_DOSSIER_BILAN / settings.NOM_DOSSIER_PHOTOS).exists()
