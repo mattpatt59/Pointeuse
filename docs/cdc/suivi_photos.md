@@ -220,7 +220,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
 - [ ] Step 2 — Fenêtre Suivi : zone Photos (Ajouter…, glisser-déposer, Ctrl+V,
   miniatures, date, légende, ✕, ouverture), écriture à l'enregistrement, « 📷 n » dans
   l'historique.
-- [ ] Step 3 — Sauvegarde : `pointeuse_photos.jsonl` dans `FICHIERS_COPIES`, copie
+- [x] Step 3 — Sauvegarde : `pointeuse_photos.jsonl` dans `FICHIERS_COPIES`, copie
   incrémentale de `photos/` avant le journal, tests d'échec partiel.
 - [ ] Step 4 — Bilan : `lire_postes`, données version 4, miniatures par période,
   visionneuse, photo absente, impression.

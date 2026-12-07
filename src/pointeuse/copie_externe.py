@@ -9,6 +9,9 @@ rien : si le dossier est sur un drive ou un NAS, c'est lui qui transporte les fi
 - Garde-fou : pas de copie si le pointeuse.csv sauvegardé est plus grand que le local
   (data/ vidé, réinstallation : on n'écrase pas une sauvegarde plus complète).
 - Écriture sûre : fichier temporaire dans le dossier de destination, puis renommage.
+- Photos (ADR 006) : le dossier photos/ est recopié d'abord, seulement les images absentes
+  de la sauvegarde ou de taille différente (une image ne change jamais) ; le journal
+  pointeuse_photos.jsonl ensuite, avec les autres fichiers. Rien n'est supprimé.
 - Échec (drive absent…) : nouvel essai après 1, 2, 4… min, plafonné à 1 h ; un nouvel
   enregistrement relance un essai tout de suite, sans remettre le délai à 1 min.
 - Le pointage n'est jamais bloqué : tout se passe ici, les erreurs deviennent un état.
@@ -51,6 +54,35 @@ def _taille(chemin: Path) -> int:
         return -1
 
 
+def _copier_fichier(source: Path, cible: Path) -> None:
+    """Copie sûre : fichier temporaire à côté de la cible, puis renommage."""
+    temporaire = cible.with_name(cible.name + settings.SUFFIXE_COPIE_TEMPORAIRE)
+    try:
+        shutil.copyfile(source, temporaire)
+        os.replace(temporaire, cible)
+    finally:
+        temporaire.unlink(missing_ok=True)
+
+
+def copier_photos(source: Path, cible: Path) -> int:
+    """Recopie les images nouvelles de photos/ (absentes de la cible ou de taille différente).
+    Rend le nombre d'images copiées. Les temporaires laissés par une copie interrompue sont
+    ignorés. OSError si une copie échoue : les images déjà copiées le restent."""
+    if not source.is_dir():
+        return 0
+    copiees = 0
+    for image in sorted(source.rglob("*")):
+        if not image.is_file() or image.name.endswith(settings.SUFFIXE_COPIE_TEMPORAIRE):
+            continue
+        destination = cible / image.relative_to(source)
+        if destination.is_file() and destination.stat().st_size == image.stat().st_size:
+            continue
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        _copier_fichier(image, destination)
+        copiees += 1
+    return copiees
+
+
 def copier_donnees(donnees: Path, destination: Path, creer_parent: bool) -> Resultat:
     """Recopie les fichiers de data/ dans le dossier de sauvegarde.
 
@@ -65,16 +97,11 @@ def copier_donnees(donnees: Path, destination: Path, creer_parent: bool) -> Resu
         if not creer_parent and not destination.parent.is_dir():
             return Resultat(Etat.ECHEC, f"dossier introuvable : {destination.parent}")
         destination.mkdir(parents=True, exist_ok=True)
+        copier_photos(donnees / settings.NOM_DOSSIER_PHOTOS, destination / settings.NOM_DOSSIER_PHOTOS)
         for nom in settings.FICHIERS_COPIES:
             source = donnees / nom
-            if not source.exists():
-                continue
-            temporaire = destination / (nom + settings.SUFFIXE_COPIE_TEMPORAIRE)
-            try:
-                shutil.copyfile(source, temporaire)
-                os.replace(temporaire, destination / nom)
-            finally:
-                temporaire.unlink(missing_ok=True)
+            if source.exists():
+                _copier_fichier(source, destination / nom)
     except OSError as erreur:
         return Resultat(Etat.ECHEC, str(erreur))
     return Resultat(Etat.FAITE)

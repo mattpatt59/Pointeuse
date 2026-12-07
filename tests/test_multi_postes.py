@@ -118,6 +118,68 @@ def test_copie_dossier_absolu_absent(donnees, tmp_path):
     assert not lecteur.exists()
 
 
+def ecrire_photo(donnees: Path, relatif: str, contenu: bytes) -> Path:
+    chemin = donnees / settings.NOM_DOSSIER_PHOTOS / relatif
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    chemin.write_bytes(contenu)
+    return chemin
+
+
+def test_copie_photos_puis_journal(donnees, tmp_path):
+    ecrire_photo(donnees, "2026-12/a.png", b"png")
+    ecrire_photo(donnees, "2026-11/b.jpg", b"jpeg")
+    ecrire(donnees / settings.NOM_FICHIER_PHOTOS, "{}\n")
+    cible = tmp_path / "sauvegarde" / "bureau"
+    assert copier_donnees(donnees, cible, creer_parent=True).etat == Etat.FAITE
+    photos = cible / settings.NOM_DOSSIER_PHOTOS
+    assert (photos / "2026-12" / "a.png").read_bytes() == b"png"
+    assert (photos / "2026-11" / "b.jpg").read_bytes() == b"jpeg"
+    assert (cible / settings.NOM_FICHIER_PHOTOS).exists()
+    assert not list(cible.rglob("*" + settings.SUFFIXE_COPIE_TEMPORAIRE))
+
+
+def test_copie_photos_incrementale_sans_suppression(donnees, tmp_path):
+    from pointeuse.copie_externe import copier_photos
+    source = donnees / settings.NOM_DOSSIER_PHOTOS
+    cible = tmp_path / "sauvegarde" / "photos"
+    ecrire_photo(donnees, "2026-12/a.png", b"png")
+    assert copier_photos(source, cible) == 1
+    assert copier_photos(source, cible) == 0                      # déjà là : pas recopiée
+    ecrire_photo(donnees, "2026-12/b.png", b"autre")
+    ecrire_photo(donnees, "2026-12/c.png" + settings.SUFFIXE_COPIE_TEMPORAIRE, b"x")   # temporaire : ignoré
+    (cible / "2026-12" / "ancienne.png").write_bytes(b"retiree")  # absente en local : gardée
+    assert copier_photos(source, cible) == 1
+    assert sorted(p.name for p in (cible / "2026-12").iterdir()) == ["a.png", "ancienne.png", "b.png"]
+    assert copier_photos(tmp_path / "absent", cible) == 0
+
+
+def test_copie_photos_echec_partiel_puis_reprise(donnees, tmp_path, monkeypatch):
+    """Disque plein au milieu : échec, le journal n'est pas copié ; l'essai suivant ne
+    recopie que ce qui manque."""
+    import pointeuse.copie_externe as module
+    for nom in ("a", "b", "c"):
+        ecrire_photo(donnees, f"2026-12/{nom}.png", nom.encode())
+    ecrire(donnees / settings.NOM_FICHIER_PHOTOS, "{}\n")
+    cible = tmp_path / "sauvegarde" / "bureau"
+    vraie_copie = shutil.copyfile
+    appels = []
+
+    def copie_limitee(source, destination):
+        appels.append(Path(source).name)
+        if len(appels) == 2:
+            raise OSError("disque plein")
+        return vraie_copie(source, destination)
+
+    monkeypatch.setattr(module.shutil, "copyfile", copie_limitee)
+    assert copier_donnees(donnees, cible, creer_parent=True).etat == Etat.ECHEC
+    assert not (cible / settings.NOM_FICHIER_PHOTOS).exists()      # journal après les photos
+    assert not list(cible.rglob("*" + settings.SUFFIXE_COPIE_TEMPORAIRE))
+    appels.clear()
+    monkeypatch.setattr(module.shutil, "copyfile", vraie_copie)
+    assert copier_donnees(donnees, cible, creer_parent=True).etat == Etat.FAITE
+    assert len(list((cible / settings.NOM_DOSSIER_PHOTOS).rglob("*.png"))) == 3
+
+
 class Horloge:
     def __init__(self):
         self.moment = datetime(2026, 11, 20, 10, 42)
