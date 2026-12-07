@@ -105,11 +105,13 @@ def _note_depuis_objet(objet, poste: str) -> tuple[NoteSuivi, list[str]]:
     return note, avertissements
 
 
-def lire_contenu(contenu: bytes, poste: str = "") -> tuple[list[NoteSuivi], list[str]]:
-    """Notes lisibles du contenu d'un fichier, triées par horodatage (ordre du fichier en
-    cas d'égalité), et avertissements « ligne N : raison » pour les lignes écartées ou
-    corrigées. Une ligne abîmée n'empêche pas de lire les autres."""
-    notes = []
+def lire_lignes(contenu: bytes, convertir) -> tuple[list, list[str]]:
+    """Lit un journal JSON Lines (ADR 004, repris par l'ADR 006 pour les photos).
+
+    convertir(objet) → (élément, remarques), ou ValueError (raison lisible) si la ligne est
+    refusée. Rend les éléments dans l'ordre du fichier et les avertissements « ligne N :
+    raison ». Une ligne abîmée n'empêche pas de lire les autres."""
+    elements = []
     avertissements = []
     if contenu.startswith(b"\xef\xbb\xbf"):   # BOM ajouté par un éditeur : toléré
         contenu = contenu[3:]
@@ -119,7 +121,7 @@ def lire_contenu(contenu: bytes, poste: str = "") -> tuple[list[NoteSuivi], list
             continue
         try:
             objet = json.loads(brute.decode(settings.ENCODAGE_SUIVI))
-            note, remarques = _note_depuis_objet(objet, poste)
+            element, remarques = convertir(objet)
         except UnicodeDecodeError:
             avertissements.append(f"ligne {numero} : encodage illisible (UTF-8 attendu), ignorée")
             continue
@@ -131,7 +133,15 @@ def lire_contenu(contenu: bytes, poste: str = "") -> tuple[list[NoteSuivi], list
             continue
         for remarque in remarques:
             avertissements.append(f"ligne {numero} : {remarque}")
-        notes.append(note)
+        elements.append(element)
+    return elements, avertissements
+
+
+def lire_contenu(contenu: bytes, poste: str = "") -> tuple[list[NoteSuivi], list[str]]:
+    """Notes lisibles du contenu d'un fichier, triées par horodatage (ordre du fichier en
+    cas d'égalité), et avertissements « ligne N : raison » pour les lignes écartées ou
+    corrigées. Une ligne abîmée n'empêche pas de lire les autres."""
+    notes, avertissements = lire_lignes(contenu, lambda objet: _note_depuis_objet(objet, poste))
     notes.sort(key=lambda n: n.horodatage)   # tri stable : l'ordre du fichier départage
     return notes, avertissements
 
@@ -166,6 +176,22 @@ def verifier_note(note: NoteSuivi) -> None:
     jours_de_periode(note.periode)
 
 
+def ajouter_ligne(chemin: Path, ligne: str) -> None:
+    """Ajoute une ligne JSON en fin de fichier (ajout seul, ADR 004), écrite d'un seul bloc puis
+    forcée sur le disque. Sert aussi au journal des photos (ADR 006). OSError si l'écriture échoue."""
+    donnees = (ligne + "\n").encode(settings.ENCODAGE_SUIVI)
+    chemin.parent.mkdir(parents=True, exist_ok=True)
+    with open(chemin, "ab+") as fichier:
+        fichier.seek(0, os.SEEK_END)
+        if fichier.tell() > 0:
+            fichier.seek(-1, os.SEEK_END)
+            if fichier.read(1) != b"\n":       # fin de fichier éditée à la main
+                donnees = b"\n" + donnees
+        fichier.write(donnees)
+        fichier.flush()
+        os.fsync(fichier.fileno())
+
+
 class JournalSuivi:
     """Accès au fichier pointeuse_suivi.jsonl d'un poste."""
 
@@ -190,17 +216,7 @@ class JournalSuivi:
         verrouillé, disque plein) : l'appelant garde le texte saisi et prévient.
         """
         verifier_note(note)
-        donnees = (ligne_json(note) + "\n").encode(settings.ENCODAGE_SUIVI)
-        self.chemin.parent.mkdir(parents=True, exist_ok=True)
-        with open(self.chemin, "ab+") as fichier:
-            fichier.seek(0, os.SEEK_END)
-            if fichier.tell() > 0:
-                fichier.seek(-1, os.SEEK_END)
-                if fichier.read(1) != b"\n":       # fin de fichier éditée à la main
-                    donnees = b"\n" + donnees
-            fichier.write(donnees)
-            fichier.flush()
-            os.fsync(fichier.fileno())
+        ajouter_ligne(self.chemin, ligne_json(note))
 
 
 def nouvelle_note(moment: datetime, mode_periode: str, client: str, projet: str, statut: str,

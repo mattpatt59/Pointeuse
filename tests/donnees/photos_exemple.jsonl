@@ -1,0 +1,11 @@
+{"v": 1, "horodatage": "2026-12-07 10:15:30", "fichier": "2026-12/20261207-101530_3fa2c91b.png", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 10:15", "legende": "Capture du synoptique", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 11:00:00", "fichier": "2026-12/20261207-110000_0badcafe.jpg", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 11:00", "legende": "Bornier avant", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 11:05:00", "fichier": "2026-12/20261207-110000_0badcafe.jpg", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-06 17:30", "legende": "Bornier avant câblage", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 11:10:00", "fichier": "2026-12/20261207-111000_deadbeef.jpg", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 11:10", "legende": "Floue", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 11:12:00", "fichier": "2026-12/20261207-111000_deadbeef.jpg", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 11:10", "legende": "Floue", "retiree": true}
+pas du JSON
+{"v": 2, "horodatage": "2026-12-07 12:00:00", "fichier": "2026-12/futur.png", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 12:00", "legende": "", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 12:00:00", "fichier": "../../secret.png", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-07 12:00", "legende": "", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 12:00:00", "fichier": "2026-12/a.png", "client": "Alpha Industrie", "projet": "Armoire ligne 2", "date_photo": "2026-12-7 12:00", "legende": "", "retiree": false}
+{"v": 1, "horodatage": "2026-12-07 12:00:00", "fichier": "2026-12/b.png", "client": "Alpha Industrie", "projet": "", "date_photo": "2026-12-07 12:00", "legende": "", "retiree": false}
+{"v": 1, "horodatage": "2026-12-08 09:00:00", "fichier": "2026-12/20261208-090000_12345678.webp", "client": "Beta Services", "projet": "Banc de test", "date_photo": "2026-12-08 09:00", "legende": "Banc monté \"v2\""}

@@ -2,7 +2,7 @@
 
 **Date demande :** 2026-12-07
 **Date création :** 2026-12-07
-**Statut :** PLAN
+**Statut :** PARTIELLEMENT IMPLÉMENTÉ
 
 ---
 
@@ -213,7 +213,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
 
 ## Planning
 
-- [ ] Step 1 — ADR 006 (journal `pointeuse_photos.jsonl`, dossier `photos/`, nommage).
+- [x] Step 1 — ADR 006 (journal `pointeuse_photos.jsonl`, dossier `photos/`, nommage).
   `photos.py` : contrôle du format, nom unique, écriture sûre, lecture du journal
   (dernière ligne, chemins refusés, avertissements). Lecture équivalente dans
   `lecteur/photos.js`. Tests sur un `tests/donnees/photos_exemple.jsonl`.
@@ -238,7 +238,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
   `photos.py`.
 - Constantes dans `settings.py` : `NOM_FICHIER_PHOTOS = "pointeuse_photos.jsonl"`,
   `NOM_DOSSIER_PHOTOS = "photos"`, `FORMAT_NOM_PHOTO`, `FORMAT_SOUS_DOSSIER_PHOTOS`,
-  `FORMATS_PHOTO_ACCEPTES`, `LONGUEUR_EMPREINTE_PHOTO = 8`, `TAILLE_MINIATURE_PX`.
+  `FORMATS_PHOTO`, `LONGUEUR_EMPREINTE_PHOTO = 8`, `TAILLE_MINIATURE_PX`.
 
 ### Fichiers impactés
 
@@ -254,7 +254,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
 | `src/pointeuse/pages_config/reglages.py`, `sauvegarde.py` | modifier | lignes Photos |
 | `src/pointeuse/settings.py` | modifier | constantes ci-dessus |
 | `UTILISATION_EN_ENTREPRISE.md` | modifier | photos conservées avec leur EXIF (GPS) |
-| `tests/test_photos.py`, `test_copie_externe.py`, `test_bilan.py`, `test_bilan_suivi.py` | créer / modifier | |
+| `tests/test_photos.py`, `test_bilan_photos.py`, `test_copie_externe.py`, `test_bilan.py`, `test_bilan_suivi.py` | créer / modifier | |
 | `docs/user/suivi_projets.md`, `multi_postes.md`, `configuration.md` | modifier | au passage IMPLÉMENTÉ |
 
 ---

@@ -6,6 +6,8 @@ NOM_FICHIER_CSV = "pointeuse.csv"
 NOM_FICHIER_EN_COURS = "pointeuse_en_cours.json"
 NOM_FICHIER_EVENEMENTS = "pointeuse_journal.csv"   # journal des événements du poste (evenements.py)
 NOM_FICHIER_SUIVI = "pointeuse_suivi.jsonl"        # journal de suivi des projets (suivi.py, ADR 004)
+NOM_FICHIER_PHOTOS = "pointeuse_photos.jsonl"      # photos des projets : date, légende (photos.py, ADR 006)
+NOM_DOSSIER_PHOTOS = "photos"                      # fichiers des photos, dans data/ (ADR 006)
 
 # Données de travail du poste, dans le dossier du logiciel (CDC multi_postes.md).
 # En développement (python -m pointeuse), le dossier du logiciel est la racine du dépôt.
@@ -19,7 +21,9 @@ DONNEES_DEFAUT = {
     "dossier_externe": "data_extern",   # lu par le bilan : un sous-dossier par autre PC ; vide = data_extern
 }
 # Fichiers recopiés dans le dossier de sauvegarde (pas pointeuse_en_cours.json, pas le verrou).
-FICHIERS_COPIES = (NOM_FICHIER_CSV, NOM_FICHIER_CONFIG, NOM_FICHIER_EVENEMENTS, NOM_FICHIER_SUIVI)
+# Le dossier photos/ est recopié avant eux, seulement les fichiers nouveaux (ADR 006).
+FICHIERS_COPIES = (NOM_FICHIER_CSV, NOM_FICHIER_CONFIG, NOM_FICHIER_EVENEMENTS, NOM_FICHIER_SUIVI,
+                   NOM_FICHIER_PHOTOS)
 COPIE_DELAI_INITIAL_MIN = 1             # premier nouvel essai après un échec de copie
 COPIE_DELAI_MAX_MIN = 60                # le délai double à chaque échec, jusqu'à ce plafond
 SUFFIXE_COPIE_TEMPORAIRE = ".copie_tmp"  # écriture sûre : temporaire puis renommage
@@ -71,6 +75,19 @@ LARGEUR_FENETRE_SUIVI_PX = 1100
 HAUTEUR_FENETRE_SUIVI_PX = 640
 LARGEUR_LISTE_SUIVI_PX = 460
 LONGUEUR_EXTRAIT_NOTE = 80               # historique : début de la note affiché (caractères)
+
+# ─── Photos des projets (contrat avec le lecteur de bilan : modifier = ADR 006) ─
+VERSION_LIGNE_PHOTO = 1                  # champ « v » de chaque ligne de pointeuse_photos.jsonl
+FORMAT_DATE_PHOTO = "%Y-%m-%d %H:%M"     # date et heure affichées de la photo (modifiable)
+FORMAT_SOUS_DOSSIER_PHOTOS = "%Y-%m"     # photos/2026-12/ : un sous-dossier par mois d'ajout
+FORMAT_NOM_PHOTO = "%Y%m%d-%H%M%S"       # 20261207-101530_<empreinte>.<ext>
+LONGUEUR_EMPREINTE_PHOTO = 8             # premiers caractères du SHA-256 du contenu, dans le nom
+# Formats acceptés : ceux qu'un navigateur affiche. Clé = extension écrite.
+FORMATS_PHOTO = {"jpg": "JPEG", "png": "PNG", "gif": "GIF", "webp": "WebP"}
+FORMAT_PHOTO_COLLEE = "png"              # image collée (Ctrl+V) : sans perte, texte net
+TAILLE_MINIATURE_PX = 72                 # fenêtre Suivi : côté des miniatures
+HAUTEUR_ZONE_PHOTOS_PX = 170             # fenêtre Suivi : hauteur de la zone Photos (défilement au-delà)
+DATE_PHOTO_A_ENREGISTRER = "à l'enregistrement"   # date d'une photo pas encore enregistrée
 
 # ─── Pointage ────────────────────────────────────────────────────────────────
 # Nom de client réservé aux lignes de pause : interdit pour un vrai client.

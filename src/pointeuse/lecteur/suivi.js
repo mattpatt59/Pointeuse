@@ -136,12 +136,13 @@ function suiviNoteDepuisObjet(objet, poste) {
 }
 
 /**
- * Contenu texte d'un pointeuse_suivi.jsonl → { notes, avertissements }.
- * Notes triées par horodatage (ordre du fichier en cas d'égalité) ; une ligne abîmée est
- * ignorée avec « ligne N : raison, ignorée », les autres sont lues normalement.
+ * Lecture générique d'un journal JSON Lines (ADR 004, repris par l'ADR 006 pour les photos).
+ * convertir(objet) → { element, remarques } ou lève Error(raison) si la ligne est refusée.
+ * Rend { elements, avertissements } dans l'ordre du fichier ; une ligne abîmée est ignorée
+ * avec « ligne N : raison, ignorée », les autres sont lues normalement.
  */
-function suiviLire(texte, poste) {
-    const notes = [];
+function suiviLireLignes(texte, convertir) {
+    const elements = [];
     const avertissements = [];
     let contenu = String(texte);
     if (contenu.charCodeAt(0) === 0xFEFF) contenu = contenu.slice(1);   // BOM toléré
@@ -149,7 +150,7 @@ function suiviLire(texte, poste) {
         const numero = i + 1;
         const ligne = brute.replace(/\r+$/, '');
         if (!ligne.trim()) return;
-        if (ligne.includes('�')) {
+        if (ligne.includes('\uFFFD')) {
             avertissements.push('ligne ' + numero + ' : encodage illisible (UTF-8 attendu), ignorée');
             return;
         }
@@ -162,15 +163,27 @@ function suiviLire(texte, poste) {
         }
         let lu;
         try {
-            lu = suiviNoteDepuisObjet(objet, poste);
+            lu = convertir(objet);
         } catch (e) {
             avertissements.push('ligne ' + numero + ' : ' + e.message + ', ignorée');
             return;
         }
         for (const remarque of lu.remarques) avertissements.push('ligne ' + numero + ' : ' + remarque);
-        notes.push(lu.note);
+        elements.push(lu.element);
     });
-    return { notes: suiviTrier(notes), avertissements };
+    return { elements, avertissements };
+}
+
+/**
+ * Contenu texte d'un pointeuse_suivi.jsonl → { notes, avertissements }.
+ * Notes triées par horodatage (ordre du fichier en cas d'égalité).
+ */
+function suiviLire(texte, poste) {
+    const lu = suiviLireLignes(texte, objet => {
+        const r = suiviNoteDepuisObjet(objet, poste);
+        return { element: r.note, remarques: r.remarques };
+    });
+    return { notes: suiviTrier(lu.elements), avertissements: lu.avertissements };
 }
 
 /** Tri stable par horodatage. */
