@@ -2,6 +2,9 @@
 
 ## [Non publié]
 
+### Modifié
+- GitHub Actions : sur un tag, les artefacts du run portent le nom du tag (`pointeuse-v1.2.0rc1-Linux`, `pointeuse-v1.2.0rc1-Windows`) ; hors tag, nom inchangé (`pointeuse-Linux`)
+
 ## [1.2.0] - pré-version 1.2.0rc1, en test
 
 La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est pas la 1.2.0 : la

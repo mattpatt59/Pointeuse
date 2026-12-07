@@ -66,9 +66,18 @@ jobs:
       - name: Essai de lancement (5 s)
         shell: bash
         run: python outils/essai_executable.py
+      - name: Nom de l'artefact (avec le tag sur un tag)
+        shell: bash
+        # Run d'un tag : « pointeuse-v1.2.0rc1-Linux » ; sinon : « pointeuse-Linux ».
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            echo "NOM_ARTEFACT=pointeuse-${GITHUB_REF_NAME}-${RUNNER_OS}" >> "$GITHUB_ENV"
+          else
+            echo "NOM_ARTEFACT=pointeuse-${RUNNER_OS}" >> "$GITHUB_ENV"
+          fi
       - uses: actions/upload-artifact@v7
         with:
-          name: pointeuse-${{ runner.os }}
+          name: ${{ env.NOM_ARTEFACT }}
           path: dist/*.zip
           if-no-files-found: error
           retention-days: 30

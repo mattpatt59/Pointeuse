@@ -54,7 +54,7 @@ Workflow `.github/workflows/ci.yml` :
 2. **construire** (hors pull request) : `construire.py`, puis `essai_executable.py`, qui lance
    l'exécutable 5 s et vérifie qu'il crée sa config. Linux construit sur `ubuntu-22.04`
    (glibc plus ancienne, donc compatible avec plus de distributions). Les archives sont
-   publiées comme artefacts du run ;
+   publiées comme artefacts du run (`pointeuse-<OS>`, ou `pointeuse-<tag>-<OS>` sur un tag) ;
 3. **publier** (tag `vX.Y.Z` seulement) : vérifie que le tag correspond à la version de
    `src/pointeuse/__init__.py` (`__version__`), puis crée la release GitHub avec les deux zip, et `VERSION.md` comme
    notes de version.
