@@ -10,7 +10,8 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from PySide6.QtCore import QDate  # noqa: E402
+from PySide6.QtCore import QDate, QDateTime, QMimeData, Qt, QUrl  # noqa: E402
+from PySide6.QtGui import QImage  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
 
 from pointeuse import settings  # noqa: E402
@@ -20,7 +21,9 @@ from pointeuse.fenetre_suivi import FenetreSuivi, libelle_periode  # noqa: E402
 from pointeuse.journal import Journal, Ligne  # noqa: E402
 from pointeuse.moteur import Moteur  # noqa: E402
 from pointeuse.panneau import Panneau  # noqa: E402
+from pointeuse.photos import FormatRefuse, Photo  # noqa: E402
 from pointeuse.suivi import JournalSuivi, NoteSuivi  # noqa: E402
+from pointeuse.zone_photos import ZonePhotos, image_en_png  # noqa: E402
 
 EXEMPLE = Path(__file__).resolve().parents[1] / "docs" / "exemples" / "pointeuse_config.toml"
 ALPHA = ("Alpha Industrie", "Armoire ligne 2")
@@ -122,7 +125,7 @@ def test_enregistrer_puis_remplacer_dans_la_periode(fenetre, journal_suivi, horl
     # Seule la dernière version de la journée est affichée.
     assert fenetre.texte.toPlainText() == "Version de 18 h"
     assert fenetre.historique.topLevelItemCount() == 1
-    assert fenetre.historique.topLevelItem(0).text(3) == "Version de 18 h"
+    assert fenetre.historique.topLevelItem(0).text(4) == "Version de 18 h"
     assert fenetre.liste.currentItem().text(3) == "bloqué"
     assert fenetre.liste.currentItem().text(0) == "-3"
 
@@ -301,3 +304,174 @@ def test_rappel_au_stop_mode_semaine(fenetre, journal_suivi, moteur, monkeypatch
     ecrire(journal_suivi, "2026-11-16 18:00", "2026-W47")   # note de la semaine, écrite lundi
     Application.rappel_au_stop(SimpleNamespace(moteur=moteur, suivi=fenetre), *ALPHA)
     assert ouverts == []
+
+
+# ─── Photos (CDC suivi_photos.md, étape 2) ───────────────────────────────────
+
+def image_png(couleur=Qt.red) -> bytes:
+    image = QImage(40, 20, QImage.Format_RGB32)
+    image.fill(couleur)
+    return image_en_png(image)
+
+
+def photos_du_journal(fenetre):
+    photos, avertissements = fenetre.journal_photos.lire()
+    assert avertissements == []
+    return photos
+
+
+def test_photo_ajoutee_ecrite_a_l_enregistrement(fenetre, journal_suivi, horloge):
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    ligne = fenetre.zone_photos.lignes_photos()[0]
+    assert ligne.date_a_enregistrer.text() == settings.DATE_PHOTO_A_ENREGISTRER
+    ligne.legende.setText("Bornier X2")
+    assert not fenetre.journal_photos.chemin.exists()          # rien avant Enregistrer
+    assert not fenetre.modifie and fenetre.zone_photos.a_enregistrer
+
+    horloge["t"] = datetime(2026, 11, 17, 17, 5, 42)
+    assert fenetre.enregistrer()
+    assert journal_suivi.lire() == ([], [])                    # seules les photos ont changé
+    [photo] = photos_du_journal(fenetre)
+    assert (photo.client, photo.projet, photo.legende) == (*ALPHA, "Bornier X2")
+    assert photo.date_photo == datetime(2026, 11, 17, 17, 5)   # heure de l'enregistrement
+    assert photo.fichier.startswith("2026-11/20261117-170542_") and photo.fichier.endswith(".png")
+    assert fenetre.journal_photos.chemin_image(photo.fichier).read_bytes() == image_png()
+    # Relue : affichée avec sa date, comptée dans l'historique.
+    ligne = fenetre.zone_photos.lignes_photos()[0]
+    assert ligne.photo == photo and ligne.date_a_enregistrer.isHidden()
+    assert fenetre.zone_photos.titre.text() == "Photos (1)"
+    assert not fenetre.zone_photos.a_enregistrer
+    assert fenetre.historique.topLevelItem(0).text(2) == "📷 1"
+
+
+def test_photo_et_note_ensemble(fenetre, journal_suivi):
+    fenetre.ouvrir(*ALPHA)
+    fenetre.texte.setPlainText("Avec photo")
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    assert fenetre.enregistrer()
+    notes, _ = journal_suivi.lire()
+    assert [n.texte for n in notes] == ["Avec photo"]
+    assert len(photos_du_journal(fenetre)) == 1
+
+
+def test_photo_refusee(fenetre):
+    fenetre.ouvrir(*ALPHA)
+    with pytest.raises(FormatRefuse, match="HEIC"):
+        fenetre.zone_photos.ajouter_donnees(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 32)
+    with pytest.raises(FormatRefuse, match="illisible"):
+        fenetre.zone_photos.ajouter_donnees(b"\x89PNG\r\n\x1a\n" + b"\x00" * 32)   # en-tête seul
+    assert fenetre.zone_photos.lignes_photos() == []
+
+
+def test_photo_datee_hors_periode(fenetre, horloge):
+    """Date corrigée sur un autre jour : la photo quitte la zone, un message le dit."""
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    ligne = fenetre.zone_photos.lignes_photos()[0]
+    ligne.date_a_enregistrer.click()
+    ligne.date.setDateTime(QDateTime(datetime(2026, 11, 10, 9, 30)))
+    assert fenetre.enregistrer()
+    assert [p.date_photo for p in photos_du_journal(fenetre)] == [datetime(2026, 11, 10, 9, 30)]
+    assert fenetre.zone_photos.lignes_photos() == []
+    assert fenetre.zone_photos.info.text() == \
+        "Photo datée du 10/11/2026 : elle apparaît dans la période du 10/11/2026."
+    fenetre.date.setDate(QDate(2026, 11, 10))
+    assert len(fenetre.zone_photos.lignes_photos()) == 1
+    assert fenetre.zone_photos.info.isHidden()
+
+
+def test_legende_corrigee_puis_photo_retiree(fenetre, monkeypatch):
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    assert fenetre.enregistrer()
+    ligne = fenetre.zone_photos.lignes_photos()[0]
+    ligne.legende.setText("  Nouvelle   légende ")
+    assert fenetre.zone_photos.a_enregistrer
+    assert fenetre.enregistrer()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.Yes)
+    fenetre.zone_photos.lignes_photos()[0].bouton_retirer.click()
+    assert fenetre.zone_photos.lignes_photos() == [] and fenetre.zone_photos.a_enregistrer
+    assert fenetre.enregistrer()
+    lignes = photos_du_journal(fenetre)
+    assert [(p.legende, p.retiree) for p in lignes] == [("", False), ("Nouvelle légende", False),
+                                                        ("Nouvelle légende", True)]
+    assert len({p.fichier for p in lignes}) == 1
+    assert fenetre.journal_photos.chemin_image(lignes[0].fichier).exists()   # jamais supprimée
+
+
+def test_photo_nouvelle_retiree_sans_confirmation(fenetre, monkeypatch):
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: pytest.fail("pas de question"))
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    fenetre.zone_photos.lignes_photos()[0].bouton_retirer.click()
+    assert not fenetre.zone_photos.a_enregistrer
+
+
+def test_photos_en_attente_demandent_confirmation(fenetre, monkeypatch):
+    questions = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: questions.append(a[2]) or QMessageBox.No)
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+    fenetre.date.setDate(QDate(2026, 11, 10))          # autre période : refusé
+    assert questions and fenetre.date.date() == QDate(2026, 11, 17)
+    assert len(fenetre.zone_photos.lignes_photos()) == 1
+    fenetre.zone_photos.retirees = []
+    for ligne in fenetre.zone_photos.lignes_photos():
+        ligne.setParent(None)
+
+
+def test_echec_d_ecriture_photo_garde_la_saisie(fenetre, monkeypatch):
+    avertissements = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: avertissements.append(a[2]))
+    fenetre.ouvrir(*ALPHA)
+    fenetre.zone_photos.ajouter_donnees(image_png())
+
+    def disque_plein(*_):
+        raise OSError("disque plein")
+
+    monkeypatch.setattr(fenetre.journal_photos, "enregistrer_image", disque_plein)
+    assert not fenetre.enregistrer()
+    assert "disque plein" in avertissements[0]
+    assert fenetre.zone_photos.a_enregistrer and len(fenetre.zone_photos.lignes_photos()) == 1
+    monkeypatch.undo()
+    assert fenetre.enregistrer()
+    assert len(photos_du_journal(fenetre)) == 1
+
+
+def test_image_collee_dans_la_note(fenetre):
+    fenetre.ouvrir(*ALPHA)
+    mime = QMimeData()
+    image = QImage(10, 10, QImage.Format_RGB32)
+    image.fill(Qt.blue)
+    mime.setImageData(image)
+    fenetre.texte.insertFromMimeData(mime)
+    assert fenetre.texte.toPlainText() == ""
+    assert len(fenetre.zone_photos.lignes_photos()) == 1
+    texte = QMimeData()
+    texte.setText("du texte")
+    fenetre.texte.insertFromMimeData(texte)
+    assert fenetre.texte.toPlainText() == "du texte"
+
+
+def test_fichier_depose(fenetre, tmp_path, monkeypatch):
+    avertissements = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a, **k: avertissements.append(a[2]))
+    (tmp_path / "a.png").write_bytes(image_png())
+    (tmp_path / "b.heic").write_bytes(b"\x00\x00\x00\x18ftypheic" + b"\x00" * 32)
+    fenetre.ouvrir(*ALPHA)
+    mime = QMimeData()
+    mime.setUrls([QUrl.fromLocalFile(str(tmp_path / "a.png")), QUrl.fromLocalFile(str(tmp_path / "b.heic"))])
+    assert ZonePhotos.contient_images(mime)
+    fenetre.zone_photos.deposer(mime)
+    assert len(fenetre.zone_photos.lignes_photos()) == 1
+    assert "b.heic" in avertissements[0] and "JPEG" in avertissements[0]
+
+
+def test_photos_d_un_autre_projet_ou_retirees_non_affichees(fenetre):
+    autre = Photo(datetime(2026, 11, 17, 9, 0), "2026-11/x.png", "Gamma Énergie", "Supervision serres",
+                  datetime(2026, 11, 17, 9, 0))
+    fenetre.journal_photos.ajouter(autre)
+    fenetre.ouvrir(*ALPHA)
+    assert fenetre.zone_photos.lignes_photos() == []
+    assert fenetre.zone_photos.titre.text() == "Photos (0)"

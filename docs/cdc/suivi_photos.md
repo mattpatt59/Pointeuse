@@ -217,7 +217,7 @@ les photos du projet dont la `date_photo` tombe dans la période affichée, tri�
   `photos.py` : contrôle du format, nom unique, écriture sûre, lecture du journal
   (dernière ligne, chemins refusés, avertissements). Lecture équivalente dans
   `lecteur/photos.js`. Tests sur un `tests/donnees/photos_exemple.jsonl`.
-- [ ] Step 2 — Fenêtre Suivi : zone Photos (Ajouter…, glisser-déposer, Ctrl+V,
+- [x] Step 2 — Fenêtre Suivi : zone Photos (Ajouter…, glisser-déposer, Ctrl+V,
   miniatures, date, légende, ✕, ouverture), écriture à l'enregistrement, « 📷 n » dans
   l'historique.
 - [x] Step 3 — Sauvegarde : `pointeuse_photos.jsonl` dans `FICHIERS_COPIES`, copie

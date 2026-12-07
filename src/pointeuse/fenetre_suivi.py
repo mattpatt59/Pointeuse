@@ -4,24 +4,29 @@
 - « Message du … » : la note de la période précédente, en lecture seule ;
 - « Travail en cours » : la note de la période choisie, avec statut et priorité.
   Enregistrer ajoute une version dans pointeuse_suivi.jsonl (ADR 004) ;
-- l'historique : temps pointé et notes, du plus récent au plus ancien.
+- « Photos » : les photos du projet datées dans la période (CDC suivi_photos.md, ADR 006),
+  écrites avec la note par Enregistrer ;
+- l'historique : temps pointé, notes et photos, du plus récent au plus ancien.
 """
 
 from datetime import date, datetime
 
 from PySide6.QtCore import QDate, Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QComboBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
-                               QPlainTextEdit, QPushButton, QSpinBox, QTreeWidget, QTreeWidgetItem, QVBoxLayout,
-                               QWidget)
+from PySide6.QtGui import QKeySequence
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel,
+                               QMessageBox, QPlainTextEdit, QPushButton, QSpinBox, QTreeWidget, QTreeWidgetItem,
+                               QVBoxLayout, QWidget)
 
 from pointeuse import settings
 from pointeuse.affichage import duree_texte, titre_application
 from pointeuse.journal import Ligne
 from pointeuse.moteur import Moteur
+from pointeuse.photos import JournalPhotos, Photo, photos_par_jour
 from pointeuse.suivi import (JournalSuivi, NoteSuivi, ProjetSuivi, etats_actuels, extrait, historique,
                              jours_de_periode, libelle_statut, minutes_par_jour, note_de_periode, note_precedente,
                              nouvelle_note, periode_de, projets_suivis,
                              projets_termines)
+from pointeuse.zone_photos import ZonePhotos
 
 ROLE_CLE = Qt.UserRole
 
@@ -38,19 +43,39 @@ def _titre_section(texte: str) -> QLabel:
     return QLabel(texte, objectName="titre_section")
 
 
+class TexteNote(QPlainTextEdit):
+    """Texte de la note : une image collée (Ctrl+V) ou déposée part dans les photos."""
+
+    images_recues = Signal(object)   # QMimeData
+
+    def canInsertFromMimeData(self, source) -> bool:
+        return ZonePhotos.contient_images(source) or super().canInsertFromMimeData(source)
+
+    def insertFromMimeData(self, source) -> None:
+        if ZonePhotos.contient_images(source):
+            self.images_recues.emit(source)
+            return
+        super().insertFromMimeData(source)
+
+
 class FenetreSuivi(QWidget):
 
     note_enregistree = Signal()   # les listes de l'onglet Pointer cachent les projets terminés
 
-    def __init__(self, moteur: Moteur, journal_suivi: JournalSuivi, horloge=datetime.now, parent=None):
+    def __init__(self, moteur: Moteur, journal_suivi: JournalSuivi, horloge=datetime.now, parent=None,
+                 journal_photos: JournalPhotos | None = None):
         super().__init__(parent, Qt.Window)
         self.moteur = moteur
         self.journal_suivi = journal_suivi
+        if journal_photos is None:
+            journal_photos = JournalPhotos(journal_suivi.chemin.parent)
+        self.journal_photos = journal_photos
         self.horloge = horloge
         self.notes: list[NoteSuivi] = []
+        self.photos: list[Photo] = []
         self.lignes: list[Ligne] = []
         self.selection: tuple[str, str] | None = None
-        self.modifie = False          # note saisie et pas encore enregistrée
+        self.modifie = False          # note saisie et pas encore enregistrée (photos : zone_photos)
         self._chargement = False      # remplissage par le programme : ne compte pas comme une saisie
         self._date_affichee: date | None = None
 
@@ -100,16 +125,18 @@ class FenetreSuivi(QWidget):
         for widget in (QLabel("Statut"), self.statut, QLabel("Priorité"), self.priorite):
             ligne_note.addWidget(widget)
 
-        self.texte = QPlainTextEdit()
+        self.texte = TexteNote()
         self.texte.setPlaceholderText("Ce qui fonctionne, ce qui ne fonctionne pas, la suite…")
         self.bouton_enregistrer = QPushButton("Enregistrer", objectName="primaire")
         self.bouton_enregistrer.clicked.connect(self.enregistrer)
+        self.zone_photos = ZonePhotos(journal_photos, horloge)
+        self.texte.images_recues.connect(self.zone_photos.deposer)
         ligne_bouton = QHBoxLayout()
         ligne_bouton.addStretch()
         ligne_bouton.addWidget(self.bouton_enregistrer)
 
         self.historique = QTreeWidget(rootIsDecorated=False, alternatingRowColors=True)
-        self.historique.setHeaderLabels(["Période", "Temps", "Statut", "Note"])
+        self.historique.setHeaderLabels(["Période", "Temps", "Photos", "Statut", "Note"])
         self.historique.header().setStretchLastSection(True)
 
         for signal in (self.texte.textChanged, self.statut.currentIndexChanged, self.priorite.valueChanged):
@@ -123,6 +150,7 @@ class FenetreSuivi(QWidget):
         droite.addWidget(_titre_section("Travail en cours"))
         droite.addLayout(ligne_note)
         droite.addWidget(self.texte, 2)
+        droite.addWidget(self.zone_photos)
         droite.addLayout(ligne_bouton)
         droite.addWidget(_titre_section("Historique"))
         droite.addWidget(self.historique, 2)
@@ -165,11 +193,13 @@ class FenetreSuivi(QWidget):
     def recharger(self) -> None:
         """Relit le journal de suivi et le CSV, puis réaffiche tout."""
         self.notes, avertissements = self.journal_suivi.lire()
+        self.photos, avertissements_photos = self.journal_photos.lire()
         self.lignes = self._lignes_pointees()
-        if avertissements:
-            self.alerte.setText(f"{len(avertissements)} remarque(s) sur {self.journal_suivi.chemin.name} "
-                                f"(survoler pour le détail).")
-            self.alerte.setToolTip("\n".join(avertissements))
+        remarques = [f"{self.journal_suivi.chemin.name}, {texte}" for texte in avertissements]
+        remarques += [f"{self.journal_photos.chemin.name}, {texte}" for texte in avertissements_photos]
+        if remarques:
+            self.alerte.setText(f"{len(remarques)} remarque(s) sur le suivi (survoler pour le détail).")
+            self.alerte.setToolTip("\n".join(remarques))
             self.alerte.show()
         else:
             self.alerte.hide()
@@ -208,6 +238,8 @@ class FenetreSuivi(QWidget):
         # Même projet : garder la date choisie et, si elle n'est pas enregistrée, la saisie en cours.
         if not self.modifie:
             self._charger_note()
+        if not self.zone_photos.a_enregistrer:
+            self._charger_photos()
         self._remplir_historique()
 
     @staticmethod
@@ -263,6 +295,7 @@ class FenetreSuivi(QWidget):
         self._chargement = False
         self._date_affichee = self.date.date().toPython()
         self._charger_note()
+        self._charger_photos()
         self._remplir_historique()
 
     def _periode_affichee(self) -> str:
@@ -301,34 +334,45 @@ class FenetreSuivi(QWidget):
                                      f"({libelle_statut(precedente.statut)}, priorité {precedente.priorite})")
         self.texte_precedent.setText(precedente.texte or "(note vide)")
 
+    def _charger_photos(self) -> None:
+        """Remplit « Photos » : photos enregistrées du projet, datées dans la période choisie."""
+        client, projet = self.selection
+        debut, fin = jours_de_periode(self._periode_affichee())
+        self.zone_photos.afficher(self.photos, client, projet, debut, fin)
+        self.zone_photos.message("")
+
     def _remplir_historique(self) -> None:
         client, projet = self.selection
         minutes = minutes_par_jour(self.lignes, client, projet)
+        photos = photos_par_jour(self.photos, client, projet)
         self.historique.clear()
-        for entree in historique(self.notes, minutes, client, projet):
+        for entree in historique(self.notes, minutes, client, projet, photos):
             temps = ""
             if entree.minutes > 0:
                 temps = duree_texte(entree.minutes)
+            nombre_photos = ""
+            if entree.photos > 0:
+                nombre_photos = f"📷 {entree.photos}"
             notes = entree.notes or (None,)
             for numero, note in enumerate(notes):
-                colonnes = [libelle_periode(entree.periode), temps, "", ""]
+                colonnes = [libelle_periode(entree.periode), temps, nombre_photos, "", ""]
                 if numero > 0:
-                    colonnes[0], colonnes[1] = "", ""
+                    colonnes[0], colonnes[1], colonnes[2] = "", "", ""
                 if note is not None:
                     prefixe = ""
                     if note.poste:
                         prefixe = f"[{note.poste}] "
-                    colonnes[2] = libelle_statut(note.statut)
-                    colonnes[3] = prefixe + extrait(note.texte)
+                    colonnes[3] = libelle_statut(note.statut)
+                    colonnes[4] = prefixe + extrait(note.texte)
                 element = QTreeWidgetItem(colonnes)
                 if note is not None and note.texte:
-                    element.setToolTip(3, note.texte)
+                    element.setToolTip(4, note.texte)
                 if entree.est_semaine:
                     police = element.font(0)
                     police.setBold(True)
                     element.setFont(0, police)
                 self.historique.addTopLevelItem(element)
-        for colonne in range(3):
+        for colonne in range(4):
             self.historique.resizeColumnToContents(colonne)
 
     # ─── Saisie ──────────────────────────────────────────────────────────────
@@ -353,32 +397,65 @@ class FenetreSuivi(QWidget):
             return
         self._date_affichee = nouvelle.toPython()
         self._charger_note()
+        self._charger_photos()
 
     def _abandon_accepte(self) -> bool:
         """Vrai s'il n'y a rien à perdre, ou si l'utilisateur accepte d'abandonner sa saisie."""
-        if not self.modifie:
+        if not self.modifie and not self.zone_photos.a_enregistrer:
             return True
         reponse = QMessageBox.question(self, settings.NOM_APPLICATION,
-                                       "La note n'est pas enregistrée. L'abandonner ?")
+                                       "La note ou les photos ne sont pas enregistrées. Les abandonner ?")
         return reponse == QMessageBox.Yes
 
+    def keyPressEvent(self, evenement) -> None:
+        """Ctrl+V hors du texte de la note : une image du presse-papiers part dans les photos."""
+        mime = QApplication.clipboard().mimeData()
+        if evenement.matches(QKeySequence.Paste) and self.selection is not None and mime is not None \
+                and ZonePhotos.contient_images(mime):
+            self.zone_photos.deposer(mime)
+            return
+        super().keyPressEvent(evenement)
+
     def enregistrer(self) -> bool:
-        """Ajoute la note dans le journal. En cas d'échec, le texte reste dans la fenêtre."""
+        """Ajoute la note, puis les photos, dans leurs journaux. En cas d'échec, la saisie reste
+        dans la fenêtre. Si seules les photos ont changé, la note n'est pas réécrite."""
         if self.selection is None:
             return False
         client, projet = self.selection
-        note = nouvelle_note(self.horloge(), self.mode_periode, client, projet, self.statut.currentData(),
-                             self.priorite.value(), self.texte.toPlainText(), jour=self.date.date().toPython())
+        if self.modifie or not self.zone_photos.a_enregistrer:
+            note = nouvelle_note(self.horloge(), self.mode_periode, client, projet, self.statut.currentData(),
+                                 self.priorite.value(), self.texte.toPlainText(), jour=self.date.date().toPython())
+            try:
+                self.journal_suivi.ajouter(note)
+            except (OSError, ValueError) as erreur:
+                QMessageBox.warning(self, settings.NOM_APPLICATION,
+                                    f"Note non enregistrée : {erreur}\nLe texte reste dans la fenêtre : réessayez.")
+                return False
+            self.modifie = False
         try:
-            self.journal_suivi.ajouter(note)
+            ecrites = self.zone_photos.enregistrer(client, projet)
         except (OSError, ValueError) as erreur:
             QMessageBox.warning(self, settings.NOM_APPLICATION,
-                                f"Note non enregistrée : {erreur}\nLe texte reste dans la fenêtre : réessayez.")
+                                f"Photo(s) non enregistrée(s) : {erreur}\n"
+                                f"Elles restent dans la fenêtre : réessayez.")
+            self.recharger()
             return False
-        self.modifie = False
         self.recharger()   # même projet : la date choisie est gardée
+        self.zone_photos.message(self._message_hors_periode(ecrites))
         self.note_enregistree.emit()
         return True
+
+    def _message_hors_periode(self, photos: list[Photo]) -> str:
+        """« Photo datée du 07/12/2026 : elle apparaît dans la période du 07/12/2026. »"""
+        debut, fin = jours_de_periode(self._periode_affichee())
+        messages = []
+        for photo in photos:
+            jour = photo.date_photo.date()
+            if photo.retiree or debut <= jour <= fin:
+                continue
+            periode = libelle_periode(periode_de(jour, self.mode_periode))
+            messages.append(f"Photo datée du {jour:%d/%m/%Y} : elle apparaît dans la période du {periode}.")
+        return "\n".join(messages)
 
     # ─── Pour le reste de l'appli (sans toucher à l'affichage) ───────────────
 
@@ -398,6 +475,8 @@ class FenetreSuivi(QWidget):
             evenement.ignore()
             return
         self.modifie = False
+        if self.zone_photos.a_enregistrer and self.selection is not None:   # photos abandonnées
+            self._charger_photos()
         evenement.ignore()   # la fenêtre est seulement masquée : elle garde son état
         self.hide()
 

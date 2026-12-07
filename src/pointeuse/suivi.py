@@ -378,6 +378,7 @@ class EntreeHistorique:
     fin: date
     minutes: int               # temps pointé sur la période (somme des jours pour une semaine)
     notes: tuple[NoteSuivi, ...]   # versions retenues (une par poste), souvent 0 ou 1
+    photos: int = 0            # photos du projet datées dans la période (ADR 006)
 
     @property
     def est_semaine(self) -> bool:
@@ -385,21 +386,26 @@ class EntreeHistorique:
 
 
 def historique(notes: list[NoteSuivi], minutes: dict[date, int], client: str,
-               projet: str) -> list[EntreeHistorique]:
-    """Historique d'un projet, du plus récent au plus ancien : chaque jour pointé ou noté,
-    et chaque semaine notée (placée avant ses jours)."""
+               projet: str, photos: dict[date, int] | None = None) -> list[EntreeHistorique]:
+    """Historique d'un projet, du plus récent au plus ancien : chaque jour pointé, noté ou
+    avec des photos, et chaque semaine notée (placée avant ses jours).
+    photos : nombre de photos par jour (photos.photos_par_jour)."""
+    if photos is None:
+        photos = {}
     par_periode: dict[str, list[NoteSuivi]] = {}
     for note in notes_retenues(notes):
         if note.cle_projet == (client, projet):
             par_periode.setdefault(note.periode, []).append(note)
-    for jour, duree in minutes.items():
-        if duree > 0:
-            par_periode.setdefault(jour.strftime(settings.FORMAT_PERIODE_JOUR), [])
+    for jours in (minutes, photos):
+        for jour, nombre in jours.items():
+            if nombre > 0:
+                par_periode.setdefault(jour.strftime(settings.FORMAT_PERIODE_JOUR), [])
     entrees = []
     for periode, notes_periode in par_periode.items():
         debut, fin = jours_de_periode(periode)
         total = sum(duree for jour, duree in minutes.items() if debut <= jour <= fin)
-        entrees.append(EntreeHistorique(periode, debut, fin, total, tuple(notes_periode)))
+        nombre_photos = sum(nombre for jour, nombre in photos.items() if debut <= jour <= fin)
+        entrees.append(EntreeHistorique(periode, debut, fin, total, tuple(notes_periode), nombre_photos))
     return sorted(entrees, key=lambda e: (e.fin, e.est_semaine), reverse=True)
 
 

@@ -320,6 +320,15 @@ def test_historique_jours_et_semaine_en_tete():
     assert entrees[1].est_semaine
 
 
+def test_historique_photos_par_periode():
+    """Un jour avec seulement des photos apparaît ; une semaine notée compte celles de ses jours."""
+    notes = [note("2026-11-13 17:00", "2026-W46", texte="bilan semaine")]
+    photos = {date(2026, 11, 12): 2, date(2026, 11, 20): 1}
+    entrees = historique(notes, {}, "Alpha Industrie", "Armoire ligne 2", photos)
+    assert [(e.periode, e.photos) for e in entrees] == [
+        ("2026-11-20", 1), ("2026-W46", 2), ("2026-11-12", 2)]
+
+
 def test_extrait():
     assert extrait("Ligne 1\n\n  Ligne 2  ") == "Ligne 1 / Ligne 2"
     assert extrait("abcdefghij", longueur=5) == "abcd…"
