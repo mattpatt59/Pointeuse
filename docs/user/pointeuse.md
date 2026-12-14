@@ -84,6 +84,10 @@ répondu au téléphone pour le projet B.
 2. Choisir client, projet, tâche, description.
 3. **＋ Insérer**.
 
+Pour noter une pause oubliée : choisir la date et les heures, puis **❚❚ Pause** ou
+**Repas** (à côté de « Insérer »). Client et projet ne sont pas demandés ; la pause
+découpe ce qu'elle recouvre, comme une tâche.
+
 La plage insérée **découpe** ce qu'elle recouvre :
 
 | Avant | Après |
@@ -124,6 +128,12 @@ La tâche est arrêtée à l'heure du départ. Au retour, une fenêtre demande :
 
 La case « reprendre la tâche précédente » (cochée par défaut) relance ensuite la tâche
 d'avant.
+
+L'heure du départ est celle de votre **dernière action au clavier ou à la souris** :
+si vous partez à 12:00 sans verrouiller et que l'écran se verrouille tout seul à 12:20,
+la question porte sur 12:00 → retour (Windows, et Linux sous GNOME). Si l'écran se
+verrouille pendant une lecture et que vous le déverrouillez aussitôt, la tâche continue
+sans question.
 
 ### Absence longue
 

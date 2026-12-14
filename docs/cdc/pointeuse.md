@@ -121,6 +121,13 @@ Boutons Modifier, Stop, Repas et boutons rapides : voir `docs/cdc/onglet_pointer
 ### Pause automatique (veille, session verrouillée)
 
 - Si la session est verrouillée ou le PC mis en veille : la tâche en cours est clôturée à l'heure du verrouillage.
+- **Début réel de l'absence = dernière action clavier / souris** (ticket #2, 2026-12-14). Parti à 12:00 sans verrouiller, l'écran se verrouille seul à 12:20 : la question porte sur 12:00 → retour, pas 12:20 → retour. Au verrouillage (ou à la veille), on relève le temps d'inactivité de l'utilisateur :
+  - Linux GNOME (X11 et Wayland) : D-Bus `org.gnome.Mutter.IdleMonitor.GetIdletime` ;
+  - Windows : `GetLastInputInfo` (via `ctypes`) ;
+  - solution de secours (saut d'horloge) : inactivité relevée au dernier relevé avant la veille ;
+  - verrouillage à la main (Win+L, Super+L) : la dernière action est le raccourci, les deux heures sont confondues — pas besoin de savoir si le verrouillage est volontaire ou automatique ;
+  - inactivité inconnue (autre bureau, API refusée) : comportement d'avant, l'absence commence au verrouillage.
+  - Le seuil `detection_absence_min` se compte, lui, depuis le verrouillage : écran verrouillé tout seul pendant une lecture puis déverrouillé aussitôt → pas de question, la tâche continue.
 - Au retour, une fenêtre s'ouvre :
   `Absent de 10:30 à 11:15 (45 min). Qu'avez-vous fait ?`
   - `Pause` : une ligne `PAUSE 10:30 → 11:15` est écrite ;
@@ -142,6 +149,8 @@ Boutons Modifier, Stop, Repas et boutons rapides : voir `docs/cdc/onglet_pointer
 Exemple : on travaille sur le projet A depuis 10:00 ; entre 10:12 et 10:30, on a traité des questions du projet B.
 
 - Se fait dans l'onglet 2 : date (aujourd'hui par défaut), heure de début, heure de fin, client, projet, tâche, description.
+- Boutons **Pause** et **Repas** à côté de « Insérer » (ticket #1, 2026-12-14) : la plage devient une ligne `PAUSE` (description `Repas` pour le bouton Repas), client et projet ignorés ; même découpe, mêmes contrôles et même confirmation qu'une insertion de tâche.
+- Les messages (champ manquant, confirmation, refus) restent au premier plan, comme le panneau (ticket #1 : ils s'ouvraient derrière lui, impossibles à fermer).
 - Comme il n'y a qu'une chose à la fois, la plage insérée **découpe** ce qu'elle recouvre (tâche ou pause) :
 
   | Avant | Après |

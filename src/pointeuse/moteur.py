@@ -96,6 +96,7 @@ class Moteur:
         self.derniere_sauvegarde: datetime | None = None
         self.derniere_erreur: str = ""
         self.absence_debut: datetime | None = None        # veille / verrouillage en cours (étape 6)
+        self.absence_signalee: datetime | None = None     # heure du verrouillage / de la veille (ticket #2)
 
     # ─── État ────────────────────────────────────────────────────────────────
 
@@ -191,6 +192,7 @@ class Moteur:
         if self.absence_debut is not None and self.ligne_ouverte is not None:
             fin = max(self.ligne_ouverte.debut, min(fin, self.absence_debut))
         self.absence_debut = None
+        self.absence_signalee = None
         self._clore(fin)
         self._ecrire_et_sauvegarder()
 
@@ -210,15 +212,21 @@ class Moteur:
 
     # ─── Pause automatique : veille, session verrouillée (étape 6) ───────────
 
-    def absence_commencee(self, debut: datetime) -> None:
+    def absence_commencee(self, debut: datetime, derniere_activite: datetime | None = None) -> None:
         """Le PC se verrouille ou s'endort : on note l'heure, la ligne reste ouverte.
 
         Elle n'est coupée qu'au retour, si l'absence a duré (voir absence_terminee). L'heure
         est sauvegardée : après une coupure pendant l'absence, la reprise coupe la ligne ici.
+
+        derniere_activite (ticket #2) : dernière action clavier / souris avant le verrouillage.
+        Verrouillage automatique après N min d'inactivité : l'absence commence en fait là.
         """
         if self.absence_debut is not None:
             return
-        self.absence_debut = a_la_minute(debut)
+        self.absence_signalee = a_la_minute(debut)
+        self.absence_debut = self.absence_signalee
+        if derniere_activite is not None and derniere_activite < debut:
+            self.absence_debut = a_la_minute(derniere_activite)
         self.sauvegarder()
 
     def absence_longue(self, debut: datetime, fin: datetime) -> bool:
@@ -230,8 +238,9 @@ class Moteur:
     def absence_terminee(self, fin: datetime) -> Absence | None:
         """Retour : rend l'Absence à faire qualifier, ou None si rien à demander.
 
-        Rien à demander si l'absence est plus courte que detection_absence_min (la tâche
-        continue sans coupure), ou s'il n'y avait pas de tâche en cours (rien, ou pause :
+        Rien à demander si le verrouillage / la veille a duré moins que detection_absence_min
+        (la tâche continue sans coupure : écran verrouillé tout seul pendant une lecture,
+        déverrouillé aussitôt), ou s'il n'y avait pas de tâche en cours (rien, ou pause :
         la pause continue).
 
         Absence longue (nuit, ou au moins absence_longue_h) : rien à demander non plus, mais
@@ -240,10 +249,14 @@ class Moteur:
         debut = self.absence_debut
         if debut is None:
             return None
+        signalee = self.absence_signalee
+        if signalee is None:
+            signalee = debut   # absence reprise d'une sauvegarde : l'heure du verrouillage est perdue
         self.absence_debut = None
+        self.absence_signalee = None
         fin = a_la_minute(fin)
         ouverte = self.ligne_ouverte
-        trop_court = (fin - debut).total_seconds() < self.config.reglage("detection_absence_min") * 60
+        trop_court = (fin - signalee).total_seconds() < self.config.reglage("detection_absence_min") * 60
         if trop_court or ouverte is None or fin <= ouverte.debut:
             self.sauvegarder()
             return None
@@ -283,8 +296,19 @@ class Moteur:
         client, projet, tache = self.config.ajouter(client, projet, tache)
         if tache is None:
             tache = ""
+        self._remplacer_plage(lignes, Ligne(debut, fin, client, projet, tache, description.strip()))
+
+    def inserer_pause(self, debut: datetime, fin: datetime, description: str = "") -> None:
+        """Insère une pause (description « Repas » pour le bouton Repas), comme inserer (ticket #1)."""
+        debut, fin = a_la_minute(debut), a_la_minute(fin)
+        lignes = self._lignes_pour_insertion(debut, fin)
+        self._remplacer_plage(lignes, Ligne(debut, fin, settings.CLIENT_PAUSE, description=description.strip()))
+
+    def _remplacer_plage(self, lignes: list[Ligne], nouvelle: Ligne) -> None:
+        """Écrit nouvelle à la place de ce qu'elle recouvre (CSV et ligne en cours)."""
+        debut, fin = nouvelle.debut, nouvelle.fin
         restantes, _ = decouper(lignes, debut, fin)
-        a_ajouter = [Ligne(debut, fin, client, projet, tache, description.strip())]
+        a_ajouter = [nouvelle]
 
         # La ligne en cours est découpée aussi : sa partie avant la plage est clôturée,
         # elle reprend à la fin de la plage.
@@ -387,6 +411,7 @@ class Moteur:
                     absence = Absence(arret, maintenant, ouverte)
         self.ligne_ouverte = None
         self.absence_debut = None
+        self.absence_signalee = None
         self._ecrire_et_sauvegarder()
         return absence
 

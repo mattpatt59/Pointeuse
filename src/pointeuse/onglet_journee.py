@@ -1,6 +1,7 @@
 """Onglet « Insérer / Journée » (CDC étapes 5 et 8).
 
-En haut : insérer une tâche à heures fixes (oubli de pointage, réunion notée après coup).
+En haut : insérer une tâche à heures fixes (oubli de pointage, réunion notée après coup),
+ou une pause / un repas sur la plage (ticket #1).
 En bas : les lignes du jour choisi et ses totaux, ligne en cours comprise ; entre les
 lignes, les événements du poste et les moments non pointés (journal des événements).
 Un clic sur un moment non pointé remplit la plage à insérer.
@@ -10,10 +11,10 @@ from datetime import date, datetime, time, timedelta
 
 from PySide6.QtCore import QDate, QTime, Qt, Signal
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QCheckBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
+from PySide6.QtWidgets import (QCheckBox, QDateEdit, QHBoxLayout, QHeaderView, QLabel,
                                QPushButton, QTimeEdit, QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
-from pointeuse import settings
+from pointeuse import messages, settings
 from pointeuse.affichage import (duree_texte, libelle_ligne, minutes_dans_le_jour, texte_plage,
                                  totaux_du_jour)
 from pointeuse.config import ConfigInvalide
@@ -56,6 +57,18 @@ class OngletJournee(QWidget):
         self.formulaire = FormulaireTache(moteur.config)
         self.bouton_inserer = QPushButton("＋  Insérer", objectName="primaire")
         self.bouton_inserer.clicked.connect(self.inserer)
+        # Pause / Repas : la plage devient une pause, client et projet ignorés (ticket #1).
+        self.bouton_pause = QPushButton("❚❚  Pause", objectName="pause")
+        self.bouton_pause.setToolTip("Insère une pause sur la plage (client et projet ignorés)")
+        self.bouton_pause.clicked.connect(lambda: self.inserer_pause())
+        self.bouton_repas = QPushButton(settings.DESCRIPTION_REPAS, objectName="pause")
+        self.bouton_repas.setToolTip(f"Insère une pause « {settings.DESCRIPTION_REPAS} » sur la plage")
+        self.bouton_repas.clicked.connect(lambda: self.inserer_pause(settings.DESCRIPTION_REPAS))
+        boutons = QHBoxLayout()
+        boutons.setSpacing(8)
+        boutons.addWidget(self.bouton_inserer, 1)
+        boutons.addWidget(self.bouton_pause)
+        boutons.addWidget(self.bouton_repas)
 
         # ─── Journée ─────────────────────────────────────────────────────────
         self.titre = QLabel(objectName="titre_journee")
@@ -78,7 +91,7 @@ class OngletJournee(QWidget):
         disposition.setSpacing(12)
         disposition.addLayout(plage)
         disposition.addWidget(self.formulaire)
-        disposition.addWidget(self.bouton_inserer)
+        disposition.addLayout(boutons)
         disposition.addWidget(self.titre)
         disposition.addWidget(self.lignes, 1)
         disposition.addWidget(self.totaux)
@@ -195,7 +208,7 @@ class OngletJournee(QWidget):
         try:
             self.moteur.config.modifier_reglage("afficher_journal", not masquer)
         except (ConfigInvalide, OSError) as erreur:
-            QMessageBox.warning(self, settings.NOM_APPLICATION, str(erreur))
+            messages.avertir(self, str(erreur))
         self.rafraichir()
 
     def _choisir_trou(self, element: QTreeWidgetItem, _colonne: int = 0) -> None:
@@ -233,21 +246,36 @@ class OngletJournee(QWidget):
     def inserer(self) -> None:
         client, projet, tache, description = self.formulaire.valeurs()
         if not client or not projet:
-            QMessageBox.warning(self, settings.NOM_APPLICATION, "Le client et le projet sont obligatoires.")
+            messages.avertir(self, "Le client et le projet sont obligatoires.")
             return
         debut, fin = self.plage()
-        try:
-            remplacees = self.moteur.verifier_insertion(debut, fin)
-            if remplacees and not self.confirmer(remplacees):
-                return
-            self.moteur.inserer(debut, fin, client, projet, tache, description)
-        except (ValueError, ConfigInvalide, JournalBloque) as erreur:   # ValueError couvre InsertionImpossible
-            QMessageBox.warning(self, settings.NOM_APPLICATION, str(erreur))
+        if not self._inserer(lambda: self.moteur.inserer(debut, fin, client, projet, tache, description)):
             return
         self.formulaire.recharger()
         self.formulaire.description.clear()
         self.rafraichir()
         self.etat_change.emit()
+
+    def inserer_pause(self, description: str = "") -> None:
+        """Boutons Pause / Repas : la plage devient une pause ; le formulaire n'est pas lu."""
+        debut, fin = self.plage()
+        if not self._inserer(lambda: self.moteur.inserer_pause(debut, fin, description)):
+            return
+        self.rafraichir()
+        self.etat_change.emit()
+
+    def _inserer(self, action) -> bool:
+        """Contrôle la plage, confirme ce qu'elle remplace, puis lance l'insertion. Vrai si faite."""
+        debut, fin = self.plage()
+        try:
+            remplacees = self.moteur.verifier_insertion(debut, fin)
+            if remplacees and not self.confirmer(remplacees):
+                return False
+            action()
+        except (ValueError, ConfigInvalide, JournalBloque) as erreur:   # ValueError couvre InsertionImpossible
+            messages.avertir(self, str(erreur))
+            return False
+        return True
 
     def confirmer(self, remplacees) -> bool:
         """CDC : « Cette plage remplace : A 10:00 → 10:30. Continuer ? »"""
@@ -256,5 +284,4 @@ class OngletJournee(QWidget):
             details.append(f"• {libelle_ligne(ligne.client, ligne.projet, ligne.tache)} "
                            f"{ligne.debut:%H:%M} → {ligne.fin:%H:%M}")
         texte = "Cette plage remplace :\n" + "\n".join(details) + "\n\nContinuer ?"
-        reponse = QMessageBox.question(self, settings.NOM_APPLICATION, texte)
-        return reponse == QMessageBox.Yes
+        return messages.demander(self, texte)

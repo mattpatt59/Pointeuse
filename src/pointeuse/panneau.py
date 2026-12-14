@@ -4,10 +4,10 @@ bouton ⚙ de l'en-tête vers la fenêtre « Configuration » (fenetre_config.py
 from datetime import datetime
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QMessageBox, QPushButton,
+from PySide6.QtWidgets import (QCheckBox, QFrame, QGridLayout, QHBoxLayout, QLabel, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from pointeuse import settings
+from pointeuse import messages, settings
 from pointeuse.affichage import duree_texte, minutes_ecoulees, texte_statut, titre_application
 from pointeuse.config import ConfigInvalide, Raccourci
 from pointeuse.formulaire import FormulaireTache
@@ -213,12 +213,12 @@ class OngletPointer(QWidget):
     def demarrer(self) -> None:
         client, projet, tache, description = self.formulaire.valeurs()
         if not client or not projet:
-            QMessageBox.warning(self, settings.NOM_APPLICATION, "Le client et le projet sont obligatoires.")
+            messages.avertir(self, "Le client et le projet sont obligatoires.")
             return
         try:
             self.moteur.demarrer(client, projet, tache, description)
         except (ValueError, ConfigInvalide) as erreur:   # ValueError couvre NomReserve
-            QMessageBox.warning(self, settings.NOM_APPLICATION, str(erreur))
+            messages.avertir(self, str(erreur))
             return
         self.formulaire.recharger()
         self.preremplir()
@@ -228,12 +228,12 @@ class OngletPointer(QWidget):
         """Applique le formulaire à la tâche en cours, sans la couper."""
         client, projet, tache, description = self.formulaire.valeurs()
         if not client:
-            QMessageBox.warning(self, settings.NOM_APPLICATION, "Le client est obligatoire.")
+            messages.avertir(self, "Le client est obligatoire.")
             return
         try:
             self.moteur.modifier(client, projet, tache, description)
         except (ValueError, ConfigInvalide) as erreur:   # ValueError couvre NomReserve
-            QMessageBox.warning(self, settings.NOM_APPLICATION, str(erreur))
+            messages.avertir(self, str(erreur))
             return
         self.formulaire.recharger()
         self.preremplir()
@@ -252,7 +252,7 @@ class OngletPointer(QWidget):
             self.moteur.demarrer(raccourci.client, raccourci.projet, tache, raccourci.description,
                                  projet_obligatoire=False)
         except (ValueError, ConfigInvalide) as erreur:
-            QMessageBox.warning(self, settings.NOM_APPLICATION, str(erreur))
+            messages.avertir(self, str(erreur))
             return
         self.formulaire.recharger()
         self.preremplir()

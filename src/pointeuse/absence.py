@@ -10,11 +10,17 @@ Trois sources, qui alimentent toutes DetecteurAbsence.signaler(raison, actif) :
 
 L'absence commence quand la première raison devient active et se termine quand
 toutes sont retombées. Le détecteur ne décide rien : l'Application transmet au moteur.
+
+Dernière activité (ticket #2) : le verrouillage automatique arrive après N minutes sans
+clavier ni souris. Au début d'une absence, le détecteur relève donc aussi l'heure de la
+dernière action de l'utilisateur (GNOME : org.gnome.Mutter.IdleMonitor ; Windows :
+GetLastInputInfo) : c'est elle qui sert de début à la pause. Verrouillage à la main :
+la dernière action est l'appui sur les touches, les deux heures sont confondues.
 """
 
 import sys
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Callable
 
 from PySide6.QtCore import QObject, QTimer, Signal, Slot, SLOT
@@ -34,25 +40,31 @@ NATURES = {
 
 
 class DetecteurAbsence(QObject):
-    """Émet absence_commencee(debut) puis absence_terminee(fin), en datetime local.
+    """Émet absence_commencee(debut, derniere_activite) puis absence_terminee(fin), en datetime local.
+
+    debut : verrouillage / veille signalé par l'OS ; derniere_activite : dernière action
+    clavier / souris avant lui, ou None si l'OS ne la donne pas.
 
     Émet aussi evenement(nature, moment) pour chaque verrouillage / déverrouillage /
     veille / réveil, même pendant la fenêtre « retour d'absence » (journal des événements).
     """
 
-    absence_commencee = Signal(object)
+    absence_commencee = Signal(object, object)
     absence_terminee = Signal(object)
     evenement = Signal(str, object)
 
     def __init__(self, seuil_min: Callable[[], int], horloge: Callable[[], datetime] = datetime.now,
-                 epoque: Callable[[], float] = time.time, parent=None):
+                 epoque: Callable[[], float] = time.time,
+                 inactivite_s: Callable[[], float | None] = lambda: None, parent=None):
         super().__init__(parent)
         self.seuil_min = seuil_min      # fonction : le réglage peut changer à chaud
         self.horloge = horloge
         self.epoque = epoque            # secondes UTC : pas de faux saut au changement d'heure
+        self.inactivite_s = inactivite_s   # secondes sans clavier ni souris, None si inconnu
         self.raisons: set[str] = set()
         self.suspendu = False           # vrai pendant la fenêtre « retour d'absence »
         self._dernier_releve: tuple[float, datetime] | None = None
+        self._activite_au_releve: datetime | None = None   # dernière activité vue au dernier relevé
         self.minuteur = QTimer(self, interval=settings.RELEVE_HORLOGE_S * 1000)
         self.minuteur.timeout.connect(self.relever)
 
@@ -77,7 +89,7 @@ class DetecteurAbsence(QObject):
             deja = self.en_absence
             self.raisons.add(raison)
             if not deja:
-                self.absence_commencee.emit(maintenant)
+                self.absence_commencee.emit(maintenant, self.derniere_activite(maintenant))
         elif raison in self.raisons:
             self.raisons.discard(raison)
             if not self.en_absence:
@@ -88,14 +100,29 @@ class DetecteurAbsence(QObject):
         """Solution de secours : un trou dans les relevés = le PC dormait."""
         epoque, maintenant = self.epoque(), self.horloge()
         precedent = self._dernier_releve
+        activite_avant = self._activite_au_releve
         self._dernier_releve = (epoque, maintenant)
+        self._activite_au_releve = None
         if precedent is None or self.suspendu or self.en_absence:
             return   # une absence signalée par l'OS est déjà en cours : on attend sa fin
         if epoque - precedent[0] >= self.seuil_min() * 60:
             self.evenement.emit(evenements.VEILLE, precedent[1])
             self.evenement.emit(evenements.REVEIL, maintenant)
-            self.absence_commencee.emit(precedent[1])
+            self.absence_commencee.emit(precedent[1], activite_avant)
             self.absence_terminee.emit(maintenant)
+            return
+        # Relevé normal : on garde la dernière activité, au cas où le PC s'endorme d'ici le suivant.
+        self._activite_au_releve = self.derniere_activite(maintenant)
+
+    def derniere_activite(self, maintenant: datetime) -> datetime | None:
+        """Heure de la dernière action clavier / souris, ou None si l'OS ne la donne pas."""
+        try:
+            secondes = self.inactivite_s()
+        except (OSError, ValueError, TypeError, AttributeError):   # API absente ou réponse illisible
+            return None
+        if secondes is None or secondes < 0:
+            return None
+        return maintenant - timedelta(seconds=secondes)
 
     def suspendre(self, suspendu: bool) -> None:
         """Pendant la fenêtre « retour d'absence », le temps compte déjà dans l'absence."""
@@ -191,6 +218,52 @@ def creer_source_windows(detecteur: DetecteurAbsence):
         fenetre.deleteLater()
         return None
     return fenetre
+
+
+# ─── Inactivité : temps depuis la dernière action clavier / souris ───────────
+
+def _inactivite_gnome() -> float | None:
+    """GNOME (X11 ou Wayland) : org.gnome.Mutter.IdleMonitor.GetIdletime, en ms."""
+    from PySide6.QtDBus import QDBusConnection, QDBusInterface, QDBusMessage
+
+    session = QDBusConnection.sessionBus()
+    if not session.isConnected():
+        return None
+    moniteur = QDBusInterface("org.gnome.Mutter.IdleMonitor", "/org/gnome/Mutter/IdleMonitor/Core",
+                              "org.gnome.Mutter.IdleMonitor", session)
+    reponse = moniteur.call("GetIdletime")
+    if reponse.type() != QDBusMessage.ReplyMessage or not reponse.arguments():
+        return None
+    return int(reponse.arguments()[0]) / 1000
+
+
+def _inactivite_windows() -> float | None:
+    """Windows : GetLastInputInfo, comparé à GetTickCount (ms, reboucle tous les 49 jours)."""
+    import ctypes
+    from ctypes import wintypes
+
+    class LASTINPUTINFO(ctypes.Structure):
+        _fields_ = [("cbSize", wintypes.UINT), ("dwTime", wintypes.DWORD)]
+
+    info = LASTINPUTINFO()
+    info.cbSize = ctypes.sizeof(LASTINPUTINFO)
+    if not ctypes.windll.user32.GetLastInputInfo(ctypes.byref(info)):
+        return None
+    ecart = (ctypes.windll.kernel32.GetTickCount() - info.dwTime) & 0xFFFFFFFF
+    return ecart / 1000
+
+
+def creer_mesure_inactivite() -> Callable[[], float | None]:
+    """Fonction qui rend les secondes d'inactivité de l'utilisateur, ou None si l'OS ne sait pas."""
+    if sys.platform.startswith("linux"):
+        try:
+            import PySide6.QtDBus  # noqa: F401
+        except ImportError:
+            return lambda: None
+        return _inactivite_gnome
+    if sys.platform == "win32":
+        return _inactivite_windows
+    return lambda: None
 
 
 def creer_sources(detecteur: DetecteurAbsence) -> list:

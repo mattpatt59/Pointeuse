@@ -183,9 +183,10 @@ def test_dialogue_absence_ferme_sans_valider_vaut_pause(qapp, moteur):
 
 from datetime import date  # noqa: E402
 
-from PySide6.QtCore import QTime  # noqa: E402
+from PySide6.QtCore import Qt, QTime  # noqa: E402
 from PySide6.QtWidgets import QMessageBox  # noqa: E402
 
+from pointeuse import messages  # noqa: E402
 from pointeuse.affichage import minutes_dans_le_jour, texte_plage, totaux_du_jour  # noqa: E402
 from pointeuse.journal import Ligne  # noqa: E402
 
@@ -270,15 +271,15 @@ def test_inserer_demande_confirmation_si_ligne_remplacee(panneau, moteur, horlog
     journee.formulaire.remplir("Gamma Énergie", "Supervision serres")
     questions = []
 
-    def repondre(parent, titre, texte):
+    def repondre(parent, texte):
         questions.append(texte)
-        return QMessageBox.No
-    monkeypatch.setattr(QMessageBox, "question", repondre)
+        return False
+    monkeypatch.setattr(messages, "demander", repondre)
     journee.inserer()
     assert "Alpha Industrie / Armoire ligne 2 09:00 → 09:30" in questions[0]
     assert moteur.journal.lire()[0].client == "Alpha Industrie"   # refusé : rien n'a changé
 
-    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.Yes)
+    monkeypatch.setattr(messages, "demander", lambda *_: True)
     journee.inserer()
     assert moteur.journal.lire()[0].client == "Gamma Énergie"
 
@@ -288,11 +289,46 @@ def test_inserer_plage_invalide_message(panneau, moteur, monkeypatch):
     journee.debut.setTime(QTime(8, 50))
     journee.fin.setTime(QTime(8, 40))
     journee.formulaire.remplir("Gamma Énergie", "Supervision serres")
-    messages = []
-    monkeypatch.setattr(QMessageBox, "warning", lambda parent, titre, texte: messages.append(texte))
+    avertissements = []
+    monkeypatch.setattr(messages, "avertir", lambda parent, texte: avertissements.append(texte))
     journee.inserer()
-    assert messages == ["L'heure de fin doit être après l'heure de début."]
+    assert avertissements == ["L'heure de fin doit être après l'heure de début."]
     assert moteur.journal.lire() == []
+
+
+def test_inserer_sans_client_message(panneau, moteur, monkeypatch):
+    avertissements = []
+    monkeypatch.setattr(messages, "avertir", lambda parent, texte: avertissements.append(texte))
+    panneau.journee.formulaire.remplir("", "")
+    panneau.journee.inserer()
+    assert avertissements == ["Le client et le projet sont obligatoires."]
+
+
+def test_message_au_dessus_du_panneau(panneau):
+    """Ticket #1 : le panneau est toujours au premier plan, le message aussi (sinon il passe derrière)."""
+    boite = messages._boite(panneau.journee, QMessageBox.Warning, "texte", QMessageBox.Ok)
+    assert boite.windowFlags() & Qt.WindowStaysOnTopHint
+    boite.deleteLater()
+
+
+@pytest.mark.parametrize("bouton, description", [("bouton_pause", ""), ("bouton_repas", "Repas")])
+def test_inserer_pause_ou_repas(panneau, moteur, horloge, bouton, description):
+    """Ticket #1 : Pause / Repas sur la plage, sans client ni projet ; la tâche en cours est découpée."""
+    moteur.demarrer("Alpha Industrie", "Armoire ligne 2")
+    horloge["t"] = datetime(2026, 11, 17, 13, 0)
+    journee = panneau.journee
+    journee.reinitialiser_plage()
+    journee.debut.setTime(QTime(12, 0))
+    journee.fin.setTime(QTime(12, 45))
+    journee.formulaire.remplir("", "")
+    signaux = []
+    journee.etat_change.connect(lambda: signaux.append(1))
+    getattr(journee, bouton).click()
+    lignes = moteur.journal.lire()
+    assert [(l.debut.hour, l.fin.hour, l.fin.minute, l.client, l.description) for l in lignes] == [
+        (9, 12, 0, "Alpha Industrie", ""), (12, 12, 45, "PAUSE", description)]
+    assert moteur.ligne_ouverte.debut == datetime(2026, 11, 17, 12, 45)
+    assert signaux == [1]
 
 
 @pytest.mark.parametrize("version, texte", [("0.1.0", "V0.1"), ("1.0.0", "V1.0"), ("0.1.2", "V0.1.2"),

@@ -42,7 +42,7 @@ def temps():
 def detecteur(qapp, temps):
     d = DetecteurAbsence(lambda: 2, lambda: temps.local, lambda: temps.epoque)
     d.evenements = []
-    d.absence_commencee.connect(lambda t: d.evenements.append(("debut", t.strftime("%H:%M"))))
+    d.absence_commencee.connect(lambda t, _activite: d.evenements.append(("debut", t.strftime("%H:%M"))))
     d.absence_terminee.connect(lambda t: d.evenements.append(("fin", t.strftime("%H:%M"))))
     d.relever()
     return d
@@ -143,6 +143,48 @@ def test_saut_d_horloge_note_veille_et_reveil(detecteur, temps):
     detecteur.relever()
     assert notes == [("veille", "10:00"), ("reveil", "10:45")]
 
+# ─── Dernière activité clavier / souris (ticket #2) ──────────────────────────
+
+def detecteur_avec_inactivite(temps, inactivite: dict) -> DetecteurAbsence:
+    d = DetecteurAbsence(lambda: 2, lambda: temps.local, lambda: temps.epoque, lambda: inactivite["s"])
+    d.debuts = []
+    d.absence_commencee.connect(lambda debut, activite: d.debuts.append((debut, activite)))
+    d.relever()
+    return d
+
+
+def test_verrouillage_automatique_donne_la_derniere_activite(qapp, temps):
+    inactivite = {"s": 0}
+    d = detecteur_avec_inactivite(temps, inactivite)
+    temps.avancer(20)
+    inactivite["s"] = 20 * 60               # parti à 10:00, l'écran se verrouille seul à 10:20
+    d.signaler(RAISON_VERROU, True)
+    assert d.debuts == [(datetime(2026, 11, 17, 10, 20), datetime(2026, 11, 17, 10, 0))]
+
+
+def test_inactivite_inconnue_ou_illisible(qapp, temps):
+    def illisible():
+        raise OSError("bus indisponible")
+    for mesure in (lambda: None, illisible):
+        d = DetecteurAbsence(lambda: 2, lambda: temps.local, lambda: temps.epoque, mesure)
+        debuts = []
+        d.absence_commencee.connect(lambda debut, activite: debuts.append(activite))
+        d.signaler(RAISON_VERROU, True)
+        assert debuts == [None]
+
+
+def test_saut_d_horloge_derniere_activite_avant_la_veille(qapp, temps):
+    inactivite = {"s": 0}
+    d = detecteur_avec_inactivite(temps, inactivite)
+    temps.avancer(0.5)
+    inactivite["s"] = 10 * 60               # dernier relevé avant la veille : inactif depuis 9:50:30
+    d.relever()
+    temps.avancer(45)
+    inactivite["s"] = 0                     # au réveil, la mesure repart de zéro : pas utilisée
+    d.relever()
+    assert d.debuts == [(datetime(2026, 11, 17, 10, 0, 30), datetime(2026, 11, 17, 9, 50, 30))]
+
+
 @pytest.mark.parametrize("message, wparam, attendu", [
     (WM_WTSSESSION_CHANGE, WTS_SESSION_LOCK, (RAISON_VERROU, True)),
     (WM_WTSSESSION_CHANGE, WTS_SESSION_UNLOCK, (RAISON_VERROU, False)),
@@ -218,6 +260,45 @@ def test_plantage_pendant_le_verrouillage(dossier, horloge):  # noqa: F811
     absence = reprise.reprendre_apres_arret()
     assert resume(reprise) == [("08:00", "10:30", "Alpha Industrie", "Armoire ligne 2", "", "")]
     assert (absence.debut, absence.fin) == (a("10:30"), a("14:00"))
+
+
+def test_verrouillage_automatique_pause_depuis_la_derniere_activite(moteur, horloge):
+    """Ticket #2 : parti à 12:00, écran verrouillé seul à 12:20 → la question part de 12:00."""
+    moteur.demarrer("Alpha Industrie", "Armoire ligne 2")
+    moteur.absence_commencee(a("12:20"), a("12:00"))
+    horloge.regler("13:00")
+    absence = moteur.absence_terminee(a("13:00"))
+    assert (absence.debut, absence.fin) == (a("12:00"), a("13:00"))
+    assert resume(moteur) == [("08:00", "12:00", "Alpha Industrie", "Armoire ligne 2", "", "")]
+
+
+def test_verrouillage_automatique_deverrouille_aussitot_la_tache_continue(moteur, horloge):
+    """Lecture sans toucher la souris, l'écran se verrouille, on déverrouille tout de suite."""
+    moteur.demarrer("Alpha Industrie", "Armoire ligne 2")
+    moteur.absence_commencee(a("10:20"), a("10:00"))
+    assert moteur.absence_terminee(a("10:21")) is None
+    assert moteur.ligne_ouverte.debut == a("08:00")
+    assert resume(moteur) == []
+
+
+def test_derniere_activite_avant_le_debut_de_la_tache(moteur, horloge):
+    horloge.regler("10:10")
+    moteur.demarrer("Alpha Industrie", "Armoire ligne 2")
+    moteur.absence_commencee(a("10:30"), a("10:00"))
+    absence = moteur.absence_terminee(a("11:00"))
+    assert absence.debut == a("10:10")
+
+
+def test_plantage_pendant_le_verrouillage_automatique(dossier, horloge):  # noqa: F811
+    moteur = nouveau_moteur(dossier, horloge)
+    moteur.demarrer("Alpha Industrie", "Armoire ligne 2")
+    horloge.regler("12:20")
+    moteur.absence_commencee(a("12:20"), a("12:00"))
+    horloge.regler("14:00")
+    reprise = nouveau_moteur(dossier, horloge)
+    absence = reprise.reprendre_apres_arret()
+    assert resume(reprise) == [("08:00", "12:00", "Alpha Industrie", "Armoire ligne 2", "", "")]
+    assert absence.debut == a("12:00")
 
 
 def test_arret_du_pc_depuis_l_ecran_verrouille(moteur, horloge):

@@ -12,7 +12,7 @@ from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from pointeuse import evenements, settings
 from pointeuse.bilan import CsvAbsent, preparer_bilan, retirer_ancien_bilan
-from pointeuse.absence import DetecteurAbsence, creer_sources
+from pointeuse.absence import DetecteurAbsence, creer_mesure_inactivite, creer_sources
 from pointeuse.affichage import texte_info_bulle
 from pointeuse.chemins import (DossierNonInscriptible, chemin_config, dossier_donnees, dossier_logiciel,
                                verifier_inscriptible)
@@ -91,7 +91,9 @@ class Application:
         qapp.aboutToQuit.connect(self._noter_arret)
 
         # Pause automatique (étape 6) : veille, session verrouillée.
-        self.detecteur = DetecteurAbsence(lambda: moteur.config.reglage("detection_absence_min"))
+        # Début d'absence = dernière action clavier / souris, pas le verrouillage automatique (ticket #2).
+        self.detecteur = DetecteurAbsence(lambda: moteur.config.reglage("detection_absence_min"),
+                                          inactivite_s=creer_mesure_inactivite())
         self.detecteur.absence_commencee.connect(self.moteur.absence_commencee)
         self.detecteur.absence_terminee.connect(self._retour_absence)
         self.detecteur.evenement.connect(self._noter_evenement)
