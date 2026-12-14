@@ -2,20 +2,20 @@
 
 ## [Non publié]
 
-### Corrigé
+## [1.2.0] - pré-version 1.2.0rc2, en test
+
+La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est pas la 1.2.0 : la
+1.2.0 sort après validation de la dernière pré-version (1.2.0rc1 le 2026-12-07, 1.2.0rc2 le 2026-12-14).
+
+### Corrigé (1.2.0rc2, retours de test de la 1.2.0rc1)
 - Onglet « Insérer / Journée » : le message « Le client et le projet sont obligatoires » (et les autres messages du panneau) s'ouvrait derrière le panneau, impossible à fermer ; les messages restent maintenant au premier plan (ticket #1)
 - Absence : parti sans verrouiller, l'écran se verrouille seul N minutes plus tard ; la question « qu'avez-vous fait ? » partait du verrouillage. Elle part maintenant de la dernière action clavier / souris (GNOME : Mutter IdleMonitor, Windows : GetLastInputInfo) ; écran verrouillé seul puis déverrouillé aussitôt : pas de question (ticket #2)
 
-### Ajouté
+### Ajouté (1.2.0rc2)
 - Onglet « Insérer / Journée » : boutons **Pause** et **Repas** pour insérer une pause sur la plage, sans client ni projet (ticket #1)
 
-### Modifié
+### Modifié (1.2.0rc2)
 - GitHub Actions : sur un tag, les artefacts du run portent le nom du tag (`pointeuse-v1.2.0rc1-Linux`, `pointeuse-v1.2.0rc1-Windows`) ; hors tag, nom inchangé (`pointeuse-Linux`)
-
-## [1.2.0] - pré-version 1.2.0rc1, en test
-
-La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est pas la 1.2.0 : la
-1.2.0 sort après validation de la 1.2.0rc1.
 
 ### Corrigé (retours de test de la 1.2)
 - Bilan sous Windows : photos des projets non affichées. Le bilan est maintenant écrit **à côté de l'exécutable** (`bilan.html` + dossier `bilan/`) et lit les photos par des chemins relatifs `data/photos/…` et `data_extern/<PC>/photos/…` (plus d'adresse `file://` absolue, sauf dossier externe hors du dossier de la Pointeuse). L'ancien `data/bilan/` est effacé au premier clic sur « Bilan » (ADR 007)
