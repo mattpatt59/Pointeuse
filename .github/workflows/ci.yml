@@ -93,7 +93,8 @@ jobs:
       - name: Le tag correspond à la version (src/pointeuse/__init__.py)
         run: |
           version=$(python3 -c "import sys; sys.path.insert(0, 'src'); import pointeuse; print(pointeuse.__version__)")
-          if [ "v${version}" != "${GITHUB_REF_NAME}" ]; then
+          # Casse ignorée : V1.2.0 vaut v1.2.0 (et V1.2.0RC1 vaut v1.2.0rc1).
+          if [ "v${version}" != "${GITHUB_REF_NAME,,}" ]; then
             echo "::error::Tag ${GITHUB_REF_NAME} ≠ version v${version} (src/pointeuse/__init__.py). Supprimer le tag (git push --delete origin ${GITHUB_REF_NAME}), puis : git tag v${version} && git push origin v${version}"
             exit 1
           fi
@@ -108,11 +109,11 @@ jobs:
         # Release déjà créée à la main pour ce tag : les zip y sont ajoutés (remplacés s'ils existent).
         run: |
           options=()
-          if [[ "${GITHUB_REF_NAME}" =~ (a|b|rc)[0-9]+$ ]]; then
+          if [[ "${GITHUB_REF_NAME,,}" =~ (a|b|rc)[0-9]+$ ]]; then
             options+=(--prerelease)
           fi
           if gh release view "${GITHUB_REF_NAME}" > /dev/null 2>&1; then
             gh release upload "${GITHUB_REF_NAME}" dist/*.zip --clobber
           else
-            gh release create "${GITHUB_REF_NAME}" dist/*.zip --title "Pointeuse ${GITHUB_REF_NAME}" --notes-file VERSION.md "${options[@]}"
+            gh release create "${GITHUB_REF_NAME}" dist/*.zip --title "Pointeuse ${GITHUB_REF_NAME,,}" --notes-file VERSION.md "${options[@]}"
           fi

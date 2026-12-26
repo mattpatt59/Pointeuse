@@ -2,10 +2,10 @@
 
 ## [Non publié]
 
-## [1.2.0] - pré-version 1.2.0rc2, en test
+## [1.2.0] - 2026-12-26
 
 La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est pas la 1.2.0 : la
-1.2.0 sort après validation de la dernière pré-version (1.2.0rc1 le 2026-12-07, 1.2.0rc2 le 2026-12-14).
+1.2.0 est sortie le 2026-12-26 après validation de la dernière pré-version (1.2.0rc1 le 2026-12-07, 1.2.0rc2 le 2026-12-14).
 
 ### Corrigé (1.2.0rc2, retours de test de la 1.2.0rc1)
 - Onglet « Insérer / Journée » : le message « Le client et le projet sont obligatoires » (et les autres messages du panneau) s'ouvrait derrière le panneau, impossible à fermer ; les messages restent maintenant au premier plan (ticket #1)
@@ -14,13 +14,16 @@ La release « V1.2 » créée à la main le 2026-12-07 (sans exécutable) n'est 
 ### Ajouté (1.2.0rc2)
 - Onglet « Insérer / Journée » : boutons **Pause** et **Repas** pour insérer une pause sur la plage, sans client ni projet (ticket #1)
 
+### Modifié
+- GitHub Actions : le tag de version est accepté en `V` majuscule comme en `v` minuscule (`V1.2.0` vaut `v1.2.0`) ; le numéro doit toujours être celui de `src/pointeuse/__init__.py`
+
 ### Modifié (1.2.0rc2)
 - GitHub Actions : sur un tag, les artefacts du run portent le nom du tag (`pointeuse-v1.2.0rc1-Linux`, `pointeuse-v1.2.0rc1-Windows`) ; hors tag, nom inchangé (`pointeuse-Linux`)
 
 ### Corrigé (retours de test de la 1.2)
 - Bilan sous Windows : photos des projets non affichées. Le bilan est maintenant écrit **à côté de l'exécutable** (`bilan.html` + dossier `bilan/`) et lit les photos par des chemins relatifs `data/photos/…` et `data_extern/<PC>/photos/…` (plus d'adresse `file://` absolue, sauf dossier externe hors du dossier de la Pointeuse). L'ancien `data/bilan/` est effacé au premier clic sur « Bilan » (ADR 007)
 - Zip livré : dossiers `data/` et `data_extern/` déjà créés (vides), contrôlés par l'essai de la CI
-- Release : un tag poussé crée la release avec les zip, à condition qu'il s'écrive `v` + version complète (`v1.2.0`) ; le tag `V1.2` ne déclenchait rien. Un tag `V…` fait maintenant échouer le job « publier » avec la commande à taper ; une release créée à la main reçoit les zip
+- Release : un tag poussé crée la release avec les zip, à condition qu'il s'écrive `v` + version complète (`v1.2.0`) ; le tag `V1.2` ne déclenchait rien. Un tag qui ne correspond pas à la version du code fait maintenant échouer le job « publier » avec la commande à taper (casse ignorée : `V1.2.0` vaut `v1.2.0`) ; une release créée à la main reçoit les zip
 
 ### Ajouté
 - Pré-versions de test : version `1.2.0rc1` (affichée « Pointeuse V1.2 RC1 »), tag `v1.2.0rc1` → release GitHub marquée **Pre-release**. Procédure dans `docs/readme.md`, « Publier une version »

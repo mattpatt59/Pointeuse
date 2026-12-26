@@ -92,8 +92,10 @@ Le tag déclenche tout : tests Linux + Windows, construction des deux zip, relea
 avec les zip attachés. **Ne pas créer la release à la main** sur GitHub (si elle existe déjà,
 la CI y ajoute seulement les zip).
 
-Le tag s'écrit **`v` minuscule + la version complète** de `src/pointeuse/__init__.py` :
-`v1.2.0`, `v1.2.0rc1` — pas `V1.2`. Un tag qui ne correspond pas fait échouer le job
+Le tag s'écrit **`v` + la version complète** de `src/pointeuse/__init__.py` :
+`v1.2.0`, `v1.2.0rc1` — pas `V1.2`. La casse est ignorée (`V1.2.0` vaut `v1.2.0`), mais
+le numéro doit être exactement celui du code : la version doit être passée à `1.2.0`
+**avant** de poser le tag `v1.2.0`. Un tag qui ne correspond pas fait échouer le job
 « publier » avec la commande à taper.
 
 1. **Pré-version de test** (« release candidate ») :
